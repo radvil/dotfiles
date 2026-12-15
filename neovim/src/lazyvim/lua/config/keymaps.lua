@@ -198,7 +198,7 @@ map("n", "<leader>tc", function()
     start_insert = true,
     win = {
       title = "  Copy from clipboard",
-      border = "solid",
+      border = "double",
       width= 0.5,
       height= 0.3
     }
@@ -226,6 +226,7 @@ map("n", "Zb", "<cmd>BD<cr>", { desc = "quit [b]uffer" })
 map("n", "ZB", "<cmd>BAD<cr>", { desc = "quit [B]uffers" })
 map("n", "Zw", "<c-w>c", { desc = "quit [w]indow" })
 map("n", "Zf", ":fclose<cr>", { desc = "quit [f]loating window" })
+map("n", "<leader>K", "<cmd>norm! K<cr>", { desc = "Keywordprg" })
 
 -- Toggle transparency
 -- map("n", "<leader>uT", function()
