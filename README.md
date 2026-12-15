@@ -34,7 +34,7 @@ every component folder has its own `README.md` — the table below links to all 
 | [`neovim`](neovim/README.md) | lazyvim config (also `NVIM_APPNAME=lazyvim`) | — |
 | [`tmux`](tmux/README.md) | tmux + tpm | — |
 | [`git`](git/README.md) | gitconfig (delta), lazygit, `lg` helper | — |
-| [`fzf`](fzf/README.md) | `zmux` / `ssh-use` / `__tmux_session` in `~/.local/bin` | — |
+| [`fzf`](fzf/README.md) | `zmux` / `ssh-use` / `__tmux_session` / `cpx` in `~/.local/bin` | — |
 | [`ssh`](ssh/README.md) | ssh config only — **private keys are never in this repo** | — |
 | [`kitty`](kitty/README.md) | terminal, my main one ([`ghostty`](ghostty/README.md) / [`alacritty`](alacritty/README.md) / [`wezterm`](wezterm/README.md) kept as alternates) | — |
 | [`bat`](bat/README.md), [`yazi`](yazi/README.md), [`fonts`](fonts/README.md), [`flatpak`](flatpak/README.md), [`plasma`](plasma/README.md) | the rest | — |

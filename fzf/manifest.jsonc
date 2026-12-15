@@ -29,10 +29,18 @@
       "force": true,
       "tags": ["*"],
     },
+    {
+      "from": "./src/bin/cpx",
+      "to": "~/.local/bin/cpx",
+      "method": "symlink",
+      "force": true,
+      "tags": ["*"],
+    },
   ],
   "cleanup": [
     "rm -rf ~/.local/bin/__tmux_session",
     "rm -rf ~/.local/bin/ssh-use",
     "rm -rf ~/.local/bin/zmux",
+    "rm -rf ~/.local/bin/cpx",
   ],
 }

@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 
 function __zmux() {
-  local __selected __full_path
+  local __selected
+  # `zoxide query -i` prints just the picked path (no score - do NOT
+  # add -s: that prefixes "score<TAB>" and breaks the handoff).
   __selected=$(zoxide query -i)
-  __full_path=$(echo "$__selected" | tr -s ' ' | cut -d ' ' -f 2)
-  if [[ -z $__full_path ]]; then
+  if [[ -z "$__selected" ]]; then
     printf "\e[34m[INFO]\e[0m %s\n" "No path was selected"
     printf "\n"
     return 0
   else
-    __tmux_session "$__full_path"
+    __tmux_session "$__selected" "$@"
   fi
 }
 

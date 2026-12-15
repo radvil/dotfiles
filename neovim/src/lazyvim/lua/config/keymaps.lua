@@ -185,11 +185,25 @@ map("n", "<leader>tj", function()
     auto_close = true,
     win = {
       title = "  zmux",
+      border = "solid",
       width= 0.6,
       height= 0.3
     }
   })
 end, { desc = "run zmux" })
+
+map("n", "<leader>tc", function()
+  Snacks.terminal("cpx", {
+    auto_close = true,
+    start_insert = true,
+    win = {
+      title = "  Copy from clipboard",
+      border = "solid",
+      width= 0.5,
+      height= 0.3
+    }
+  })
+end, { desc = "run cpx" })
 
 map("n", "<leader>fe", function()
   Snacks.terminal.toggle("spf", {

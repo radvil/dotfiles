@@ -1,0 +1,13 @@
+[Unit]
+Description=Cliphist clipboard store watcher (records Wayland selections)
+After=graphical-session-pre.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/wl-paste --watch cliphist store
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

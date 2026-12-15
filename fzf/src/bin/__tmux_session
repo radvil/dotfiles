@@ -11,7 +11,27 @@ function __get_session_name() {
 }
 
 full_path=$(realpath "$1")
+
+if [[ -z "$full_path" || ! -d "$full_path" ]]; then
+  printf "\e[31m[ERROR]\e[0m %s\n" "Not a directory: ${1:-<empty>}"
+  exit 1
+fi
+
 session_name=$(__get_session_name "$full_path")
+
+# Clean-exit contract: a session WE created (inside-tmux path only)
+# is killed on exit unless it was successfully handed off via
+# switch-client. No orphan empty sessions, no lingering helpers.
+# The outside-tmux path attaches in the foreground instead, so the
+# session intentionally outlives this script when you detach.
+created_session=""
+handed_off=0
+cleanup_created_session() {
+  if [[ -n "$created_session" && "$handed_off" != 1 ]]; then
+    tmux kill-session -t "$created_session" 2>/dev/null
+  fi
+}
+trap cleanup_created_session EXIT INT TERM
 
 # if not inside tmux
 if [[ -z "$TMUX" ]]; then
@@ -20,7 +40,7 @@ if [[ -z "$TMUX" ]]; then
     tmux attach -t "$session_name"
   else
     # if second argument exists and == nvim create session with nvim
-    if [[ -n $2 ]] && [[ $2 == nvim ]]; then
+    if [[ "${2:-}" == nvim ]]; then
       tmux new -s "$session_name" -c "$full_path" nvim
     else
       tmux new -s "$session_name" -c "$full_path"
@@ -31,12 +51,18 @@ else
     tmux switch-client -t "$session_name"
   else
     # if second argument exists and == nvim create session with nvim
-    if [[ -n $2 ]] && [[ $2 == nvim ]]; then
-      tmux new -s "$session_name" -d -c "$full_path" nvim
+    if [[ "${2:-}" == nvim ]]; then
+      tmux new -s "$session_name" -d -c "$full_path" nvim || exit 1
     else
-      tmux new -s "$session_name" -d -c "$full_path"
+      tmux new -s "$session_name" -d -c "$full_path" || exit 1
     fi
-    # switch to new created session
-    tmux switch-client -t "$session_name"
+    created_session="$session_name"
+    # switch to new created session; on failure the EXIT trap
+    # terminates the just-created session cleanly
+    if tmux switch-client -t "$session_name"; then
+      handed_off=1
+    else
+      exit 1
+    fi
   fi
 fi

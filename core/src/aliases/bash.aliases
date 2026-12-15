@@ -2,6 +2,39 @@
 
 alias lazyvim="NVIM_APPNAME=lazyvim nvim"
 
+# rg --files + fzf (+ bat preview), open pick in $EDITOR.
+# Fish twin: fish/src/functions/fe.fish - keep the two in sync.
+fe() {
+  local editor="${EDITOR:-nvim}"
+  rg --files "$@" |
+    fzf --preview 'bat --style=numbers --color=always --line-range :300 {} 2>/dev/null || head -n 300 {}' \
+      --bind "enter:become($editor {})"
+}
+
+# rg + fzf (+ bat preview with the match highlighted), open match at its line.
+# No args (or "") = live mode: type to grep. Fish twin:
+# fish/src/functions/we.fish - keep the two in sync. (Reload string is
+# POSIX-style here so it also runs when $SHELL is bash, not just fish.)
+we() {
+  local editor="${EDITOR:-nvim}"
+  local preview='bat --style=numbers --color=always --highlight-line {2} --line-range {2}:+30 {1} 2>/dev/null || head -n 300 {1}'
+  local enter_bind="enter:become($editor {1} +{2})"
+
+  if [[ $# -eq 0 || ($# -eq 1 && -z "$1") ]]; then
+    true | fzf --disabled --query '' --delimiter ':' \
+      --header 'type to grep (rg), Enter opens the match' \
+      --bind 'change:reload:test -n {q} && rg --line-number --with-filename -- {q} 2>/dev/null || true' \
+      --preview "$preview" \
+      --bind "$enter_bind"
+    return $?
+  fi
+
+  rg --line-number --with-filename "$@" |
+    fzf --delimiter ':' \
+      --preview "$preview" \
+      --bind "$enter_bind"
+}
+
 alias so-bash="source ~/.bashrc"
 alias __sync-local-time="timedatectl set-local-rtc 1"
 alias __nvidia-check-drm="sudo cat /sys/module/nvidia_drm/parameters/modeset"

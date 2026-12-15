@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+#
+# cpx - clipboard history picker.
+# cliphist list -> optional rg pre-filter -> inline fzf (like zmux:
+# same tty, so keys navigate and the theme detection works; the
+# fzf-tmux popup broke both) -> cliphist decode | wl-copy. Enter
+# copies the entry, ESC/Ctrl-C leaves the clipboard alone. Works
+# from any shell, tmux pane, or nvim :terminal. History is recorded
+# by the cliphist-paste.service user unit (core component).
+
+function __cpx() {
+  if ! command -v cliphist &>/dev/null; then
+    printf "\e[31m[ERROR]\e[0m %s\n" "cliphist not installed (core package - reinstall core)"
+    return 1
+  fi
+  if ! command -v wl-copy &>/dev/null; then
+    printf "\e[31m[ERROR]\e[0m %s\n" "wl-copy not found (wl-clipboard package)"
+    return 1
+  fi
+
+  local entries
+  if [[ $# -gt 0 ]]; then
+    entries=$(cliphist list | rg -i -- "$*")
+  else
+    entries=$(cliphist list)
+  fi
+
+  if [[ -z "$entries" ]]; then
+    printf "\e[34m[INFO]\e[0m %s\n" "No clipboard history entries"
+    return 0
+  fi
+
+  # No preview pane: decode-in-preview proved flaky and most entries
+  # are one-liners the list already shows in full.
+  local selection
+  selection=$(
+    printf '%s\n' "$entries" |
+      fzf --no-sort --delimiter=$'\t' --with-nth=2
+  )
+
+  [[ -z "$selection" ]] && return 0
+  printf '%s\n' "$selection" | cliphist decode | wl-copy
+}
+
+__cpx "$@"
+status=$?
+
+unset __cpx
+
+exit $status

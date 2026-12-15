@@ -3,7 +3,7 @@
 the shared stuff both shells read. env vars + aliases, single source of truth so fish and bash don't drift apart.
 no configs of its own — shells read these files straight from the repo via `$DOTFILES`
 
-priority 0, installs first. its build step just drops the base packages (`git curl cargo eza fish`) via dnf/pacman
+priority 0, installs first. its build step just drops the base packages (`git curl cargo eza fish cliphist ripgrep fd`) via dnf/pacman, and links + enables the cliphist watcher service (`src/systemd/user/cliphist-paste.service`, `wl-paste --watch cliphist store`) so clipboard history records itself for [`cpx`](../fzf/README.md)
 
 ## install
 
