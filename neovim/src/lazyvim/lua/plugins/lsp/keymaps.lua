@@ -25,7 +25,7 @@ return {
           {
             "<a-n>",
             function()
-              Snacks.words.jump(vim.v.count1, false)
+              Snacks.words.jump(vim.v.count1, true)
             end,
             has = "documentHighlight",
             desc = "Next Reference",
@@ -36,7 +36,7 @@ return {
           {
             "<a-p>",
             function()
-              Snacks.words.jump(-vim.v.count1, false)
+              Snacks.words.jump(-vim.v.count1, true)
             end,
             has = "documentHighlight",
             desc = "Prev Reference",
