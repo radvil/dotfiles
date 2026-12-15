@@ -25,23 +25,24 @@ Useful flags: `--dry-run`, `--skip-builds`, `--skip-files`, `--tags <distro>`,
 Each top-level directory is a component: `manifest.jsonc` (packages, symlinks,
 cleanup) plus `src/` (files) and optional `builds/<distro>.sh` (install-time
 scripts). Supported distros: **nobara, fedora, arch, cachyos** (auto-detected
-from `/etc/os-release`).
+from `/etc/os-release`). **Every component folder has its own `README.md`**
+covering its install behavior, layout, and quirks.
 
 ## Components
 
 | Component | What | Priority |
 |---|---|---|
-| `core` | Shared env (`src/env/global.env`) + aliases — no configs of its own | 0 |
-| `bash` | Fallback shell (`~/.bashrc` + `bashrc.d/`) | 1 |
-| `fish` | Primary shell (`~/.config/fish`) | 2 |
-| `starship` | Prompt for both shells | 3 |
-| `neovim` | LazyVim config (also linked as `NVIM_APPNAME=lazyvim`) | — |
-| `tmux` | tmux + TPM | — |
-| `git` | gitconfig (delta), lazygit, `lg` helper | — |
-| `fzf` | `zmux` / `ssh-use` / `__tmux_session` helpers in `~/.local/bin` | — |
-| `ssh` | `~/.ssh/config` only — **private keys are never in this repo** (see `ssh/README.md`) | — |
-| `ghostty`, `alacritty`, `kitty`, `wezterm` | Terminals | — |
-| `bat`, `yazi`, `fonts`, `flatpak`, `plasma` | Tools, fonts, apps, KDE Plasma | — |
+| [`core`](core/README.md) | Shared env (`src/env/global.env`) + aliases — no configs of its own | 0 |
+| [`bash`](bash/README.md) | Fallback shell (`~/.bashrc` + `bashrc.d/`) | 1 |
+| [`fish`](fish/README.md) | Primary shell (`~/.config/fish`) | 2 |
+| [`starship`](starship/README.md) | Prompt for both shells | 3 |
+| [`neovim`](neovim/README.md) | LazyVim config (also linked as `NVIM_APPNAME=lazyvim`) | — |
+| [`tmux`](tmux/README.md) | tmux + TPM | — |
+| [`git`](git/README.md) | gitconfig (delta), lazygit, `lg` helper | — |
+| [`fzf`](fzf/README.md) | `zmux` / `ssh-use` / `__tmux_session` helpers in `~/.local/bin` | — |
+| [`ssh`](ssh/README.md) | `~/.ssh/config` only — **private keys are never in this repo** | — |
+| [`kitty`](kitty/README.md) | Terminal — **primary** ([`ghostty`](ghostty/README.md) / [`alacritty`](alacritty/README.md) / [`wezterm`](wezterm/README.md) kept as alternates) | — |
+| [`bat`](bat/README.md), [`yazi`](yazi/README.md), [`fonts`](fonts/README.md), [`flatpak`](flatpak/README.md), [`plasma`](plasma/README.md) | Tools, fonts, apps, KDE Plasma | — |
 
 ## Policies
 
