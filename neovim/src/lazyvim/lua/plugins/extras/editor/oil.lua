@@ -30,6 +30,8 @@ M.keys = {
 }
 
 M.opts = {
+  -- Set to true to watch the filesystem for changes and reload oil
+  watch_for_changes = true,
   prompt_save_on_select_new_entry = true,
   skip_confirm_for_simple_edits = false,
   default_file_explorer = true,
@@ -38,7 +40,7 @@ M.opts = {
   cleanup_delay_ms = 500,
   view_options = { show_hidden = true },
   buf_options = { buflisted = true },
-  constrain_cursor = "name",
+  constrain_cursor = "editable",
   lsp_file_methods = {
     enabled = false,
   },
