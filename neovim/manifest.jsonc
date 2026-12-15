@@ -1,0 +1,55 @@
+{
+  // component's name
+  "name": "neovim",
+
+  "description": "Neovim with multiple configurations",
+
+  // shell commands grouped by machine/distro id to install component's deps.
+  "builds": {
+    "cachyos": [
+      "paru -S --noconfirm git ripgrep fd-find hub neovim shell-color-scripts-git",
+    ],
+  },
+
+  "configs": [
+    {
+      // relative to the component's root.
+      "from": "./src/lazyvim",
+
+      // destination on host system (~ resolved to home dir)
+      "to": "~/.config/lazyvim",
+
+      // "copy" | "symlink"
+      "method": "symlink",
+      "force": true,
+      "tags": ["*"],
+    },
+    {
+      "from": "./src/lazyvim",
+      "to": "~/.config/nvim",
+      "method": "symlink",
+      "force": true,
+      "tags": ["*"],
+    },
+    {
+      "from": "./assets",
+      "to": "~/.local/share/dotfiles/assets",
+      "method": "symlink",
+      "force": false,
+      "tags": ["*"],
+    },
+  ],
+
+  // commands to execute during `deno task remove` to clean everything up
+  // includes config, cache, plugins, etc.
+  // NOTE: both appnames (nvim + lazyvim) symlink the same src above,
+  // so cleanup must remove BOTH lowercase links (rm -rf on a symlink
+  // removes the link, not the target) plus per-appname state/cache.
+  "cleanup": [
+    "rm -rf ~/.config/nvim ~/.config/lazyvim",
+    "rm -rf ~/.local/share/nvim ~/.local/share/lazyvim",
+    "rm -rf ~/.cache/nvim ~/.cache/lazyvim",
+    "rm -rf ~/.local/state/nvim ~/.local/state/lazyvim",
+    "rm -rf ~/.local/share/dotfiles/assets",
+  ],
+}

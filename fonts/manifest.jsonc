@@ -1,0 +1,8 @@
+{
+  "name": "fonts",
+  "description": "All required fonts",
+  // Builds live in builds/<distro>.sh -> install-fonts.sh only.
+  // (An inline builds.nobara here used to double-install with it.)
+  "configs": [],
+  "cleanup": [],
+}

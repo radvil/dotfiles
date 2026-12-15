@@ -1,0 +1,25 @@
+{
+  "name": "fish",
+  "description": "Like Bash, but with a better attitude, auto-suggestions, and colors.",
+  "priority": 2,
+  // Packages only. Fisher plugins + generated completions are
+  // materialized by builds/generate.sh (runs builds/<distro>.sh) -
+  // fisher is not in the official Arch/Fedora repos, so it is
+  // bootstrapped pinned from upstream instead of via packages.
+  "builds": {
+    "arch": ["sudo pacman -S fish --noconfirm"],
+    "cachyos": ["sudo pacman -S fish --noconfirm"],
+    "fedora": ["sudo dnf install fish -y"],
+    "nobara": ["sudo dnf install fish -y"]
+  },
+  "configs": [
+    {
+      "from": "./src",
+      "to": "~/.config/fish",
+      "method": "symlink",
+      "force": true,
+      "tags": ["arch", "cachyos", "fedora", "nobara"]
+    }
+  ],
+  "cleanup": ["rm -rf ~/.config/fish"]
+}

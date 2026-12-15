@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+
+# vim:fileencoding=utf-8:ft=sh
+
+# source global definitions
+# shellcheck disable=SC1091
+if [ -f /etc/bashrc ]; then
+  . /etc/bashrc
+fi
+
+# Everything else lives in ~/.bashrc.d fragments (numbered, lexical
+# order): 00-env, 01-starship, 02-zoxide, 10-deno, 11-nvm, 12-pnpm,
+# 13-cargo, 14-ng, 99-aliases. Do NOT append tool blocks here -
+# they get duplicated and drift from the fragments.
+# shellcheck disable=SC1090
+if [ -d ~/.bashrc.d ]; then
+  for rc in ~/.bashrc.d/*.sh; do
+    [ -f "$rc" ] || continue
+    source "$rc"
+  done
+fi
+
+unset rc

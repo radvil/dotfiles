@@ -1,0 +1,20 @@
+{
+  "name": "wezterm",
+  "description": "WezTerm terminal (kept alongside ghostty/alacritty/kitty)",
+  "builds": {
+    "arch": ["sudo pacman -S wezterm --noconfirm"],
+    "cachyos": ["sudo pacman -S wezterm --noconfirm"],
+    "fedora": ["sudo dnf install wezterm -y"],
+    "nobara": ["sudo dnf install wezterm -y"],
+  },
+  "configs": [
+    {
+      "from": "./src",
+      "to": "~/.config/wezterm",
+      "method": "symlink",
+      "force": true,
+      "tags": ["*"],
+    },
+  ],
+  "cleanup": ["rm -rf ~/.config/wezterm"],
+}

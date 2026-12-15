@@ -1,0 +1,34 @@
+{
+  "name": "starship",
+  "description": "The minimal, blazing-fast customizable prompt for any shell!",
+  "priority": 3,
+  // Packages only: starship is in the official Arch/Fedora repos,
+  // so no curl|sh installer. fish/nerd-fonts belong to the fish
+  // and fonts components - don't reinstall them here.
+  "builds": {
+    "arch": ["sudo pacman -S starship --noconfirm"],
+    "cachyos": ["sudo pacman -S starship --noconfirm"],
+    "fedora": ["sudo dnf install starship -y"],
+    "nobara": ["sudo dnf install starship -y"],
+  },
+  "configs": [
+    {
+      "from": "./src",
+      "to": "~/.config/starship",
+      "method": "symlink",
+      "force": true,
+      "tags": ["arch", "cachyos", "fedora", "nobara"],
+    },
+    {
+      "from": "./src/starship.fish",
+      "to": "~/.config/fish/conf.d/01-starship.fish",
+      "method": "symlink",
+      "force": true,
+      "tags": ["arch", "cachyos", "fedora", "nobara"],
+    },
+  ],
+  "cleanup": [
+    "rm -rf ~/.config/starship",
+    "rm -f ~/.config/fish/conf.d/01-starship.fish",
+  ],
+}

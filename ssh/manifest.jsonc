@@ -1,0 +1,18 @@
+{
+  "name": "ssh",
+  "description": "ssshhhhhhhhh (config only - private keys never in repo)",
+  "builds": {
+    "nobara": ["sudo dnf install -y openssh --skip-unavailable"],
+    "cachyos": ["sudo pacman -S openssh --noconfirm"],
+  },
+  "configs": [
+    {
+      "from": "./src/config",
+      "to": "~/.ssh/config",
+      "method": "symlink",
+      "force": true,
+      "tags": ["*"],
+    },
+  ],
+  "cleanup": ["rm -f ~/.ssh/config"],
+}
