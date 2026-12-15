@@ -36,7 +36,6 @@
     "plugins.extras.misc.mini-trailspace",
     "plugins.extras.misc.suda",
     "plugins.extras.misc.undotree",
-    "plugins.extras.misc.vim-illuminate",
     "plugins.extras.ui.wkwk-statusline",
     "plugins.extras.ui.zenmode"
   ],

@@ -13,7 +13,7 @@ return {
     },
     opts = {
       dashboard = require("plugins.ui.opts.snacks-dashboard"),
-      words = { enabled = false },
+      words = { enabled = true },
       bigfile = {
         enabled = false,
         notify = false,

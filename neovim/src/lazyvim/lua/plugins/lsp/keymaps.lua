@@ -6,9 +6,11 @@ return {
       ["*"] = {
         keys = {
           { "<c-k>", false, mode = "i" },
-          { "<leader>cc", false },
-          { "<leader>cC", false },
+          -- { "<leader>cc", false }, -- CodeLens
+          -- { "<leader>cC", false }, -- CodeLends + Refresh
           { "gy", false },
+          { "]]", false },
+          { "[[", false },
 
           -- stylua: ignore start
           { "gd", function() Snacks.picker.lsp_definitions() end, desc = "Goto Definition", has = "definition" },
@@ -20,6 +22,28 @@ return {
           { "gai", function() Snacks.picker.lsp_incoming_calls() end, desc = "C[a]lls Incoming", has = "callHierarchy/incomingCalls" },
           { "gao", function() Snacks.picker.lsp_outgoing_calls() end, desc = "C[a]lls Outgoing", has = "callHierarchy/outgoingCalls" },
           -- stylua: ignore end
+          {
+            "<a-n>",
+            function()
+              Snacks.words.jump(vim.v.count1, false)
+            end,
+            has = "documentHighlight",
+            desc = "Next Reference",
+            enabled = function()
+              return Snacks.words.is_enabled()
+            end,
+          },
+          {
+            "<a-p>",
+            function()
+              Snacks.words.jump(-vim.v.count1, false)
+            end,
+            has = "documentHighlight",
+            desc = "Prev Reference",
+            enabled = function()
+              return Snacks.words.is_enabled()
+            end,
+          },
 
           {
             "g<c-v>",

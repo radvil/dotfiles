@@ -1,5 +1,6 @@
 local disabled_plugins = {
   -- "nvim-mini/mini.indentscope",
+  "RRethy/vim-illuminate",
   "folke/which-key.nvim",
   "folke/noice.nvim",
   "nvim-mini/mini.ai",
