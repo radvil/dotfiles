@@ -1,35 +1,23 @@
 # kitty
 
-Kitty terminal configuration — **the primary terminal**.
+terminal. cute 😼, fast, and does more than just run commands!
+also: my main terminal. the other three are just backups at this point
 
-## Install
+## install
 
 ```sh
 deno task install --source ../dotfiles kitty
 ```
 
-## What the installer does
-
-| Kind | Detail |
+| Source | Destination |
 |---|---|
-| Packages | `kitty` via pacman (arch) / paru (cachyos) / dnf (fedora, nobara) |
-| Config | `src/` → `~/.config/kitty` (symlink, forced) |
-| Cleanup | `rm -rf ~/.config/kitty` |
+| `src/` | `~/.config/kitty` |
 
-## Layout
+## the config
 
-- `src/kitty.conf` — main config: `shell fish`, shell integration
-  (no-cursor), 640×400 initial window, active theme include.
-- `src/themes/dark/*.conf`, `src/themes/light/*.conf` — 39 vendored
-  themes for offline theme switching: change the single active
-  `include` line in `kitty.conf` (currently
-  `themes/dark/hahaha-dark.conf`; a `solarized-patched` include is
-  kept commented as the alternate example).
+- `shell fish`, shell integration on (no-cursor)
+- active theme is one `include` line in `kitty.conf` — currently `themes/dark/hahaha-dark.conf`, solarized-patched is kept commented right above it
 
-## Notes
+## themes
 
-- Themes are vendored deliberately (small, 188K total) so switching
-  works offline by editing the include line — no `kitten themes`
-  download step at install.
-- Other terminals (ghostty/alacritty/wezterm) are kept as alternates;
-  see the root `README.md` component table.
+39 theme files in `src/themes/dark/` + `src/themes/light/`. yes they're vendored on purpose — switching theme is editing one include line and works fully offline, no `kitten themes` download step. 188k total, not worth the hassle of generating them

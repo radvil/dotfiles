@@ -1,47 +1,40 @@
 # neovim
 
-LazyVim-based Neovim configuration, linked under **both** appnames
-so `nvim` and `NVIM_APPNAME=lazyvim nvim` (the `lazyvim` shell
-command) share one config tree with separate state/cache.
+lazyvim setup, customized to hell and back. same config tree linked to both `~/.config/nvim` and `~/.config/lazyvim` so plain `nvim` and the `lazyvim` shell command (NVIM_APPNAME=lazyvim) share everything but keep separate state/cache
 
-## Install
+## install
 
 ```sh
 deno task install --source ../dotfiles neovim
 ```
 
-## What the installer does
+packages on cachyos via paru; fedora equivalent is in `builds/fedora.sh` (coprs for neovim-nightly + shell-color-scripts)
 
-| Kind | Detail |
+| Source | Destination |
 |---|---|
-| Packages | cachyos: `git ripgrep fd-find hub neovim shell-color-scripts-git` (paru) — see `builds/fedora.sh` for the dnf/COPR equivalent |
-| Configs | `src/lazyvim/` → `~/.config/nvim` **and** `~/.config/lazyvim` (both symlinks, forced); `assets/` → `~/.local/share/dotfiles/assets` (snippets, optional) |
-| Cleanup | removes both appname config/state/cache dirs + the assets link |
+| `src/lazyvim/` | `~/.config/nvim` **and** `~/.config/lazyvim` |
+| `assets/` | `~/.local/share/dotfiles/assets` (snippets) |
 
-## Layout
+cleanup removes both appnames' config/state/cache + the assets link. rm -rf on the symlinks only kills the links, not the repo lol
+
+## layout
 
 ```
 src/lazyvim/
-  init.lua, lazy-lock.json, lazyvim.json   entry point, pinned plugins, enabled extras
-  lua/config/        options, keymaps, autocmds, lazy setup
-  lua/plugins/       specs by area: nav/ ui/ lsp/ editor/
-                     completion/ colorscheme/ extras/ misc/
-  lua/xp/angular-muse.lua   custom Angular LSP/rename logic (the wired variant)
-  lua/utils.lua, lua/hi/
-assets/snippets/     VSCode-format snippets (all/, angular/)
+  init.lua              entry point
+  lazyvim.json          which extras are on — this deciding everything
+  lazy-lock.json        pinned plugins, leave it alone
+  lua/config/           options / keymaps / autocmds
+  lua/plugins/          specs split by area: nav, ui, lsp, editor, completion, colorscheme
+  lua/xp/angular-muse.lua   my angular LSP + rename stuff. the one that won
+  lua/utils.lua, lua/hi/    helpers
+assets/snippets/      my snippet packs (all/, angular/)
 ```
 
-## Notes
+## notes
 
-- Only `xp/angular-muse.lua` is wired in (`plugins/extras/lang/angular.lua`
-  requires it); the earlier `angular-default`/`angular-gemini`
-  experiments were removed as dead code.
-- `lua/plugins/disabled.lua` is the toggle list for specs that exist
-  but are turned off (telescope, noice, which-key) — removing an
-  entry there re-enables that spec file.
-- Dormant `lua/plugins/extras/**` files not listed in `lazyvim.json`
-  extras are an intentional ready-to-enable library (zero runtime cost).
-- Biome extra is **not** enabled (owner doesn't use biome);
-  typescript/oxc/tsc/vtsls extras are.
-- Deep Neovim audit/refactor (picker or statusline consolidation)
-  was intentionally deferred — see `../docs/plan.md` §9.
+- only `angular-muse` is wired in. the `angular-default` and `angular-gemini` experiments got deleted, they were just reference piles
+- `lua/plugins/disabled.lua` is my toggle list — telescope/noice/which-key specs still exist there, they're just off. remove the entry, spec comes back
+- extras files in `lua/plugins/extras/` that aren't in `lazyvim.json` are my dormant library. enabling one is one line. don't "clean them up" lol
+- biome extra is OFF. i don't use biome. oxc/tsc/vtsls/typescript stay
+- TODO(s) live in `src/lazyvim/README.md` like always

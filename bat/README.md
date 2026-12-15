@@ -1,28 +1,20 @@
 # bat
 
-[`bat`](https://github.com/sharkdp/bat) pager configuration.
-`cat` is aliased to `bat -p` in both shells (see `../core/README.md`).
+like cat, but with wings 🦇💅
 
-## Install
+## install
 
 ```sh
 deno task install --source ../dotfiles bat
 ```
 
-## What the installer does
-
-| Kind | Detail |
+| Source | Destination |
 |---|---|
-| Packages | `bat` via pacman (arch, cachyos) / dnf (fedora, nobara) |
-| Config | `src/` → `~/.config/bat` (symlink, forced) |
-| Cleanup | `rm -rf ~/.config/bat` |
+| `src/` | `~/.config/bat` |
 
-## Layout
+package via pacman/dnf. cleanup removes `~/.config/bat`
 
-- `src/config` — bat's own config file (theme/options passed on
-  every invocation; `-p` plain style comes from the shell alias).
+## notes
 
-## Notes
-
-- Syntax highlighting themes for git/delta are configured in
-  `../git/src/gitconfig` (`syntax-theme = Nord`), not here.
+- `cat` = `bat -p` everywhere (core aliases), the `-p` plain style lives in the alias not here
+- the Nord syntax theme for git/delta is in [git config](../git/README.md), not here

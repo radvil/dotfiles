@@ -1,32 +1,24 @@
 # alacritty
 
-Alacritty terminal configuration. Alternate terminal — **kitty is the
-primary** (see `../kitty/README.md`).
+terminal. no tabs, no fluff — just speed.
+alternate terminal tho, kitty is my main ([kitty README](../kitty/README.md))
 
-## Install
+## install
 
 ```sh
-# from the dotfiles-installer repo:
 deno task install --source ../dotfiles alacritty
-deno task install --source ../dotfiles --dry-run alacritty   # preview
 ```
 
-## What the installer does
-
-| Kind | Detail |
+| Source | Destination |
 |---|---|
-| Packages | `alacritty` via pacman (arch) / paru (cachyos) / dnf (fedora, nobara) |
-| Config | `src/alacritty.toml` → `~/.config/alacritty/alacritty.toml` (symlink, forced) |
-| Cleanup | `rm -rf ~/.config/alacritty.toml` |
+| `src/alacritty.toml` | `~/.config/alacritty/alacritty.toml` |
 
-## Layout
+package via pacman/paru/dnf depending on distro. cleanup removes `~/.config/alacritty`
 
-- `src/alacritty.toml` — the whole config: fish as shell program
-  (`/bin/fish`), JetBrainsMono Nerd Font 13pt, custom dark colors,
-  live reload, blur.
+## the config
 
-## Notes
+- shell is `/bin/fish`, don't touch that unless fish moves
+- JetBrainsMono Nerd Font 13, custom dark colors, live reload on
+- `TERM=xterm-256color` forced in `[env]` — inside tmux that's the tmux README's problem lol
 
-- `TERM` is forced to `xterm-256color` in `[env]` — inside tmux the
-  outer `TERM` handling differs; see `../tmux/README.md`.
-- No tabs/multiplexing by design; pair with tmux.
+no tabs by design. tmux does that job

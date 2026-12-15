@@ -1,32 +1,25 @@
-# Aliases policy (fish-primary, bash fallback)
+# aliases + env rules
 
-Single source of *intent*, different mechanism per shell:
+how the shared shell stuff works. short version: one place for intent, each shell does its thing with it
 
-| Kind | Fish | Bash | Use for |
+| kind of thing | fish | bash | for |
 |---|---|---|---|
-| Pure rename / expansion | `abbr --add --position command` | `alias` (from `shared.aliases`) | `ls→eza`, `cat→bat -p`, `x→exit`, … |
-| Logic / arguments | function (`fish.aliases`) | alias or function (`bash.aliases`) | `lazyvim`, destructive helpers |
-| Literal alias | rarely | rarely | only when expansion is unwanted |
+| rename (`ls` → `eza`) | abbreviation | alias from `shared.aliases` | pure renames |
+| has logic / takes args | function (`fish.aliases`) | alias/function (`bash.aliases`) | `lazyvim`, the `__` helpers |
+| literal alias | rarely | rarely | only when i don't want expansion |
 
-Rules:
+rules i actually follow:
 
-- **Fish:** abbreviations (`fish/src/conf.d/99-abbr.fish`) for renames,
-  functions for anything with logic. No more string-split parsing of
-  alias files at startup. Interactive-only where it matters.
-- **Bash:** `shared.aliases` is parsed by `bashrc.d/99-aliases.sh`
-  (validated keys only); fish-only equivalents live in `fish.aliases`,
-  bash-only in `bash.aliases`.
-- Destructive/system helpers keep the `__` prefix (`__purge-nvim-cache`,
-  `__sync-local-time`, …) in both shells — greppable, never mistyped.
-- Renames must stay in sync: change `shared.aliases` **and**
-  `99-abbr.fish` together (bash reads the former, fish the latter).
-- Bash divergence is accepted: bash keeps `alias`, no abbr equivalent.
+- fish: abbreviations in `fish/src/conf.d/99-abbr.fish`, functions for logic. no more parsing alias files with string splits at startup, that was fragile as hell
+- bash: `shared.aliases` parsed by `99-aliases.sh`, keys validated. bash has no abbreviations, that's fine, it's the backup shell
+- rename something = change `shared.aliases` **and** `99-abbr.fish` together. forget once, split forever
+- dangerous stuff keeps the `__` prefix (`__purge-nvim-cache`, `__sync-local-time`) so past-me never fat-fingers it
 
-## Env file format (`core/src/env/global.env`)
+## global.env format
 
-`key=value` lines, `#` comments, no quoting, no `eval` anywhere.
-Values may reference `$HOME`, `$PROJECTS`, `$DOTFILES` (and `${…}`
-forms) — expanded by an allow-list in both shells' env loaders,
-sequentially, so later lines can use earlier ones. `DOTFILES` in the
-file is ignored: each shell derives it from the repo path.
-`PATH_EXTRA` is a space-separated, priority-ordered path list.
+plain `key=value`, `#` comments, no quotes, **no eval anywhere** (both loaders used to eval it. never again)
+
+- only these expand: `$HOME`, `$PROJECTS`, `$DOTFILES` (+ `${...}` forms), in order, so later lines can use earlier ones
+- `DOTFILES` in the file is ignored — each shell derives it from where the repo actually is
+- `PATH_EXTRA` = space-separated, first = highest priority
+- keys have to be valid identifiers or the line is dropped

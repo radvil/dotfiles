@@ -81,19 +81,10 @@ Should just pick one from the wallpapers options.
 - [ ] Provide core packages installation like eza, cargo, etc.
 - [ ] Set global icons to use papirus-folders with "yaru" style
 
-## Install (dotfiles-installer)
+## Install
 
 ```sh
 deno task install --source ../dotfiles plasma
 ```
 
-- Configs above are symlinked to `~/.config/` only on **nobara and
-  cachyos** (manifest tags); the restore scripts are
-  distro-agnostic (pure KDE/SDDM file paths).
-- The build step runs `scripts/plasma-tools.sh --restore-all`,
-  restoring configs **and** assets (themes/widgets/colors) from
-  the backup tarballs under `src/configs/` and `src/assets/`.
-  Those tarballs are local backups (gitignored, not in git) —
-  back up with `plasma-tools.sh --backup-all` before restoring
-  on a new machine. See `scripts/plasma-tools.sh --help`.
-- Cleanup removes the five symlinked config files above.
+configs above only link on nobara + cachyos (manifest tags), the scripts don't care about distro — it's all just KDE/SDDM file paths. build step runs `scripts/plasma-tools.sh --restore-all` which puts back configs *and* assets (themes/widgets/colors) from the tarballs in `src/configs/` + `src/assets/`. those tarballs are local backups only now, gitignored — run `--backup-all` before restoring on a fresh machine. cleanup just removes the five config links

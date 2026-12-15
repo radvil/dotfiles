@@ -1,33 +1,20 @@
 # fonts
 
-Nerd Font installs. No `src/` and no symlinked configs — this
-component only runs download/install scripts.
+nerd fonts. no src/, no configs — just a download script
 
-## Install
+## install
 
 ```sh
 deno task install --source ../dotfiles fonts
 ```
 
-## What the installer does
+every distro script delegates to `builds/install-fonts.sh`, which pulls the fonts below from the nerd-fonts github releases into `~/.local/share/fonts` and skips ones already there
 
-| Kind | Detail |
-|---|---|
-| Build step | `builds/<distro>.sh` (all delegate) → `builds/install-fonts.sh`: downloads Nerd Font release archives from GitHub and extracts to `~/.local/share/fonts` (skips fonts already present) |
-| Configs | none |
-| Cleanup | none |
-
-## Fonts installed
-
-- JetBrainsMono (the terminal/editor font used everywhere)
+- JetBrainsMono — the one true font, terminals + editor
 - Hack
 
-## Notes
+## notes
 
-- Downloads track the **latest** upstream Nerd Fonts release
-  (unpinned by design — re-running picks up new versions; delete a
-  font dir under `~/.local/share/fonts/` to force reinstall).
-- The manifest intentionally has no inline `builds`: the scripts
-  are the single build channel (an inline dnf install here used
-  to double-install alongside the script).
-- TODO in script: also install Adwaita font and set as system default.
+- tracks *latest* upstream on purpose. delete a font dir in `~/.local/share/fonts` if you ever want one re-fetched
+- manifest has no inline builds on purpose too — it used to double-install next to the script. never again lol
+- TODO from the script: adwaita font as system default someday

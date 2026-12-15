@@ -1,31 +1,22 @@
 # wezterm
 
-WezTerm terminal configuration. Alternate terminal — **kitty is
-the primary** (see `../kitty/README.md`).
+alternate terminal, [kitty](../kitty/README.md) is my main. this one just sits here being a backup option
 
-## Install
+## install
 
 ```sh
 deno task install --source ../dotfiles wezterm
 ```
 
-## What the installer does
-
-| Kind | Detail |
+| Source | Destination |
 |---|---|
-| Packages | `wezterm` via pacman (arch, cachyos) / dnf (fedora, nobara) |
-| Config | `src/` → `~/.config/wezterm` (symlink, forced) |
-| Cleanup | `rm -rf ~/.config/wezterm` |
+| `src/` | `~/.config/wezterm` |
 
-## Layout
+package via pacman/dnf
 
-- `src/wezterm.lua` — main config (via `config_builder()`):
-  JetBrainsMono Nerd Font, custom keybindings, default bindings
-  disabled in favor of the explicit set.
-- `src/appearance.lua` — appearance options required by the main config.
+## the config
 
-## Notes
+- `src/wezterm.lua` — main thing, config_builder style, JetBrainsMono, my own key set (defaults disabled because half of them collide with tmux/nvim)
+- `src/appearance.lua` — the appearance bits it pulls in
 
-- This component previously had no manifest and was silently
-  skipped by the installer; the manifest above makes it a normal
-  installable component like the other terminals.
+fun fact: this folder had no manifest for ages so the installer silently skipped it every single time. it has one now

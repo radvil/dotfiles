@@ -1,28 +1,19 @@
 # yazi
 
-[Yazi](https://yazi-rs.github.io) terminal file manager install.
-No `src/` configs — this component only installs the binary.
-
-## Install
+file manager TUI. no src/ configs in here — this component just installs the binary
 
 ```sh
 deno task install --source ../dotfiles yazi
 ```
 
-## What the installer does
+## how
 
-| Kind | Detail |
-|---|---|
-| Packages | nobara: `curl unzip` (dnf) then the build script · cachyos: `yazi` via paru (package only, no script) |
-| Build step | `builds/nobara.sh`: downloads the musl release zip for the **host architecture** (`uname -m` → x86_64/aarch64), extracts to `~/.local/bin`, symlinks `yazi` (skips if already installed) |
-| Configs | none |
-| Cleanup | `rm -rf $HOME/.local/bin/yazi` |
+- nobara: script downloads the musl zip for whatever `uname -m` says (x86_64/aarch64) into `~/.local/bin`, symlinks it as `yazi`, skips if already installed. version is pinned in the URL in `builds/nobara.sh`, bump it there
+- cachyos: just `paru -S yazi`, no script
 
-## Notes
+it *used* to hardcode the aarch64 zip. on an x86_64 machine. yeah.
 
-- Shell access is via the `n` / `N` abbreviations (`nnn` is aliased
-  in core — yazi itself is invoked as `yazi` directly).
-- Version is pinned in the download URL in `builds/nobara.sh`
-  (v25.2.26 at time of writing); bump it there to upgrade.
-- The binary is installed with `sudo` into `~/.local/bin` — files
-  there may be root-owned; `rm` may need `sudo` for cleanup.
+## notes
+
+- installed with sudo into `~/.local/bin` so those files are root-owned, cleanup `rm` might need sudo too
+- my shell `n`/`N` abbreviations actually point at nnn, yazi i just call by name when i feel like it lol

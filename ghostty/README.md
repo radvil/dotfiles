@@ -1,33 +1,23 @@
 # ghostty
 
-Ghostty terminal configuration. Alternate terminal — **kitty is
-the primary** (see `../kitty/README.md`).
+terminal with style. alternate tho — [kitty](../kitty/README.md) is my main
 
-## Install
+## install
 
 ```sh
 deno task install --source ../dotfiles ghostty
 ```
 
-## What the installer does
+package via the `scottames/ghostty` copr on fedora/nobara, pacman on cachyos
 
-| Kind | Detail |
+| Source | Destination |
 |---|---|
-| Packages | ghostty via dnf COPR `scottames/ghostty` (fedora, nobara) / pacman (cachyos) |
-| Config | `src/ghostty/` → `~/.config/ghostty` (symlink, forced) |
-| Cleanup | `rm -rf ~/.config/ghostty` |
+| `src/ghostty/` | `~/.config/ghostty` |
 
-## Layout
+yes it's nested (`src/ghostty/config`). ghostty wants a directory called ghostty containing a file called config, so that's what it gets
 
-- `src/ghostty/config` — main config: Atom theme, 86% opacity +
-  blur, JetBrainsMono Nerd Font 13pt, fish via `initial-command`.
-  Note: `shell-integration = fish` is currently commented out;
-  enabling it is the known follow-up (needs a ghostty binary to
-  validate against).
-- `src/ghostty/auto/theme.ghostty` — auto light/dark theme helper.
+## the config
 
-## Notes
-
-- Path quirk: the config lives at `src/ghostty/config` (nested) so
-  the symlink target `~/.config/ghostty` is a directory containing
-  `config` — matching ghostty's own layout.
+- Atom theme, 86% opacity + blur, JetBrainsMono 13
+- fish via `initial-command`
+- `shell-integration = fish` is commented out right now — known TODO, needs an actual ghostty binary around to test against before i flip it

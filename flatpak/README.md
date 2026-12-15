@@ -1,32 +1,22 @@
 # flatpak
 
-Flatpak application installs. No configs are symlinked — this
-component only runs install scripts.
+why open 5 terminals when i am 5 app installs — anyway, flatpak apps
 
-## Install
+no configs here, just scripts. nobara delegates to fedora, cachyos goes through `install-apps.sh` too (+ paru obs-vkcapture)
+
+## install
 
 ```sh
 deno task install --source ../dotfiles flatpak
 ```
 
-## What the installer does
+## how it works
 
-| Kind | Detail |
-|---|---|
-| Build step | `builds/<distro>.sh` → `builds/install-apps.sh` (adds Flathub + Flathub Beta, installs the app list); nobara delegates to fedora, cachyos additionally installs `obs-vkcapture` via paru; fedora also installs the OBS vkcapture plugin rpm |
-| Configs | none |
-| Cleanup | none (in manifest) |
+`builds/install-apps.sh` is the whole thing: adds Flathub + Flathub Beta, then installs the `userApps` list. want an app added? edit that array, nowhere else
 
-## Layout
+- discord canary comes from the beta remote, everything else flathub
+- obs studio itself is commented out (i install it natively), the plugins are in the list
 
-- `builds/install-apps.sh` — the app list (userApps array) is the
-  source of truth; edit it there.
-- `src/apps.zip` — per-app config backup (EasyEffects settings)
-  referenced by an info message in the install script for **manual**
-  restore. Gitignored: local backup only, not installed by anything.
+## that zip
 
-## Notes
-
-- Discord Canary comes from Flathub Beta; everything else from
-  Flathub. OBS Studio itself is commented out in the app list
-  (plugins are listed; the app itself is installed natively).
+`src/apps.zip` is just my easyeffects config backup for manual restore — the install script even says so. nothing installs from it, it's gitignored, it just lives here so i don't lose it

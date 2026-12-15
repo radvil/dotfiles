@@ -1,34 +1,24 @@
 # tmux
 
-tmux configuration with TPM-managed plugins. Fish is the default
-shell; sessions are usually driven via `zmux` (see `../fzf/README.md`).
+why open 5 terminals when i am 5 terminals
 
-## Install
+## install
 
 ```sh
 deno task install --source ../dotfiles tmux
 ```
 
-## What the installer does
-
-| Kind | Detail |
+| Source | Destination |
 |---|---|
-| Packages | `tmux` via pacman (cachyos) / dnf (nobara) |
-| Build step | `builds/<distro>.sh` → `builds/fedora.sh`: clones TPM **once** (never wipes existing plugins); sources config + installs plugins only if a tmux server is running |
-| Config | `src/tmux.conf` → `~/.tmux.conf` (symlink, forced) |
-| Cleanup | `rm -rf ~/.tmux ~/.tmux.conf` |
+| `src/tmux.conf` | `~/.tmux.conf` |
 
-## Layout
+build step clones TPM once (it used to `rm -rf` all plugins on every reinstall, genius move) and only touches a running server — no server, no errors
 
-- `src/tmux.conf` — the whole config:
-  - fish default shell, mouse, vi copy-mode, top status bar
-  - pane navigation (`h/j/k/l`, resize arrows), `b`/`C-b` last-session switch
-  - copy yank via `wl-copy || xclip` (Wayland first)
-  - passthrough for image rendering (nvim/yazi), `TERM`/`TERM_PROGRAM` update-environment
-  - TPM plugins: `kopi-mana-tmux`, `vim-splits-tmux`, `tmux-prefix-highlight`
+## the config
 
-## Notes
+- fish is the default shell, mouse on, vi copy mode, status bar on top
+- `h/j/k/l` panes, arrows resize, `b` flips to last session
+- yank goes `wl-copy || xclip` — wayland first, xclip was never gonna work on KDE lol
+- passthrough on for images (nvim/yazi), plugins are kopi-mana-tmux, vim-splits-tmux, prefix-highlight
 
-- Reload config with `prefix + R`.
-- Plugin updates happen through TPM itself (`prefix + I/U`); the
-  build step only bootstraps TPM on first install.
+`prefix + R` reloads the config. sessions themselves i mostly drive through [zmux](../fzf/README.md)
