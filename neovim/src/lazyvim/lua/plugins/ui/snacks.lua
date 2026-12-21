@@ -20,8 +20,8 @@ return {
         size = 2 * 1024 * 1024, -- 2MB
       },
       quickfile = { enabled = true },
-      --animate = { enabled = true, duraton = 1000 },
-      --scroll = { enabled = true },
+      -- animate = { enabled = true, duraton = 1000 },
+      scroll = { enabled = false },
       indent = {
         indent = {
           enabled = true,

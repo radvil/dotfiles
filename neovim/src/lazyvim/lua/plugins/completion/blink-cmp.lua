@@ -36,10 +36,10 @@ return {
       },
     },
     keymap = {
-      preset = "enter",
+      -- preset = "enter",
       -- ["<cr>"] = false,
-      -- ["<c-y>"] = { "accept", "fallback" },
-      ["<c-y>"] = { "select_and_accept" },
+      ["<c-y>"] = { "accept", "fallback" },
+      -- ["<c-y>"] = { "select_and_accept" },
       ["<a-space>"] = { "hide", "fallback" },
       ["<c-k>"] = { "show_documentation", "hide_documentation", "fallback" },
     },

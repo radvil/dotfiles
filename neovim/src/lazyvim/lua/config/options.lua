@@ -33,16 +33,16 @@ vim.g.lazyvim_picker = "snacks"
 vim.g.snacks_animate = false
 vim.g.deprecation_warnings = false
 
--- vim.opt.cmdheight = 4
+vim.opt.cmdheight = 1
 vim.opt.clipboard = ""
--- vim.opt.guicursor = ""
-vim.opt.cursorline = false
+vim.opt.guicursor = ""
+vim.opt.cursorline = true
 vim.opt.pumblend = 0 -- Popup blend
 vim.opt.swapfile = false
 vim.opt.relativenumber = true
 vim.opt.smoothscroll = true
 vim.opt.laststatus = 3
-vim.opt.timeoutlen = 2000
+vim.opt.timeoutlen = 1000
 vim.opt.sessionoptions = {
   "buffers",
   "curdir",
@@ -68,6 +68,9 @@ if not LazyVim.has("nvim-ufo") then
   vim.opt.foldmethod = "expr"
   vim.opt.foldtext = ""
 end
+
+vim.opt.conceallevel = 0
+vim.opt.concealcursor = "nvc"
 
 if vim.opt.signcolumn:get() == "yes" and not LazyVim.has("statuscol.nvim") then
   vim.opt.statuscolumn = [[%!v:lua.Snacks.statuscolumn()]]

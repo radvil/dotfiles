@@ -1,4 +1,4 @@
-# dotfiles
+# Heeem
 
 my dotfiles. each folder here is a component, the installer itself lives in
 its own repo: [dotfiles-installer](https://github.com/radvil/dotfiles-installer)

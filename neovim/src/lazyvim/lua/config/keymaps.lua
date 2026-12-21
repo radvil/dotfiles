@@ -203,7 +203,7 @@ map("n", "<leader>tc", function()
       height= 0.3
     }
   })
-end, { desc = "run cpx" })
+end, { desc = "Clipboad history" })
 
 map("n", "<leader>fe", function()
   Snacks.terminal.toggle("spf", {
@@ -239,3 +239,28 @@ map("n", "<leader>uD", function()
 end, { desc = "Toggle dim background" })
 
 -- stylua: ignore end
+
+local function preview_markdown()
+  local buf = vim.api.nvim_get_current_buf()
+  local file = vim.api.nvim_buf_get_name(buf)
+  if file == "" then
+    vim.notify("Buffer has no file name", vim.log.levels.ERROR)
+    return
+  end
+  if vim.bo[buf].modified then
+    vim.cmd.write()
+  end
+  Snacks.terminal.open({ "glow", file, "--tui" }, {
+    interactive = true,
+    auto_close = true,
+    win = {
+      width = 0.5,
+      position = "right",
+      border = "single",
+      style = "terminal",
+    },
+  })
+end
+vim.keymap.set("n", "<leader>mp", preview_markdown, {
+  desc = "Markdown: Preview via TUI",
+})

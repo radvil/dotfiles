@@ -43,3 +43,5 @@ set --global fish_pager_color_selected_background -r
 # PATH is managed in conf.d/00-path.fish + PATH_EXTRA in
 # core/src/env/global.env (see conf.d/00-env.fish). Do not append
 # installer blocks here — they get versioned and duplicated.
+
+source $HOME/.google-cloud-cli/google-cloud-sdk/path.fish.inc
