@@ -1,0 +1,17 @@
+{
+  "id": "tmux",
+  "name": "Tmux Sessions",
+  "version": "1.0.0",
+  "api": 1,
+  "enabled": true,
+  "description": "Jump to tmux sessions: /tmux or /tm lists them, /tmux <words> filters. Enter switches your attached tmux client (or attaches in a terminal if none), Alt+Enter always opens a new terminal window, Ctrl+D kills the selected session (attached sessions refused).",
+  "icon": "tmux.svg",
+  "searchBarIcon": "tmux.svg",
+  "showWhen": "always",
+  "keybindings": {
+    "delete": "Ctrl+D"
+  },
+  "options": {
+    "limit": 8
+  }
+}

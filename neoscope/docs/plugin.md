@@ -380,7 +380,8 @@ one is the reference example to copy.
 | Emoji | `emoji <words>`, `:code` | [§9f](#9f-emoji-picker) |
 | Clipboard | `clip` / `cp` (cliphist) | [§9g](#9g-clipboard-history-cliphist) |
 | Window | `win` / `w/` (KWin) | [§9h](#9h-window-switcher-kwin) |
-| Audio Sink | `sink` / `audio` (pactl/wpctl) | [§9i](#9i-audio-sink) |
+| Audio Sink | `/sink` / `/audio` (pactl/wpctl) | [§9i](#9i-audio-sink) |
+| Tmux | `/tmux` / `/mx` | [§9j](#9j-tmux-sessions) |
 
 ### Plugin dependencies
 
@@ -397,6 +398,7 @@ when one is missing — a plugin dependency never breaks the daemon:
 | Clipboard | `cliphist` + its watcher service (`cliphist-paste.service`, uses `wl-paste`) | plugin dormant |
 | Window | KDE Plasma/KWin on the session bus + `busctl` (systemd) | plugin dormant |
 | Audio Sink | `pactl` (PipeWire/PulseAudio) or `wpctl` (wireplumber) | plugin dormant |
+| Tmux | `tmux` (+ a terminal to attach: kitty/`$TERMINAL`/xdg-terminal-exec) | plugin dormant; switching still works inside tmux |
 | Color, Emoji, Calculator | none beyond the clipboard tool | — |
 
 Install hints: `sudo dnf install wl-clipboard cliphist xdg-utils` (Nobara/
@@ -653,6 +655,30 @@ Converter, apps) keep their own symbolic triggers.
 - Subtitle shows state, volume, mute and the available actions.
 - Dormant when neither `pactl` nor `wpctl` exists; no other plugin is
   affected. No daemon/QML changes needed.
+
+### 9j. Tmux Sessions
+
+`src/plugins/tmux/` — jump to running tmux sessions:
+
+| Query | Result |
+|---|---|
+| `/tmux`, `/mx` | all sessions (windows count, attached flag, last activity) |
+| `/tmux work`, `/mx api` | filtered by session name |
+| `tmux …`, `mx …` | bare aliases kept for convenience |
+
+- **Data**: `tmux list-sessions -F` (tab-separated name/windows/attached/activity),
+  cached 0.5 s. No server running → no results (silent).
+- **Activation**: Enter switches the most recently active attached
+  tmux client to the session (`switch-client -c <tty> -t <name>`; the
+  daemon has no `$TMUX`, so clients are read from
+  `tmux list-clients`), or attaches in a terminal (kitty →
+  `$TERMINAL` → `xdg-terminal-exec`) when no client is attached;
+  Alt+Enter always attaches in a new terminal window.
+- **Ctrl+D** kills the selected session (manifest `keybindings`,
+  §7b). Sessions with an attached client are **refused** (logged
+  warning, key falls through) so the overlay can't kill your own
+  shell; the list refreshes after a successful kill.
+- Dormant without `tmux`; no daemon/QML changes needed.
 
 ## 10. Testing a plugin
 

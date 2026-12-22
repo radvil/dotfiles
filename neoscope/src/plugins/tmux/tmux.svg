@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <rect x="4" y="8" width="40" height="32" rx="5" fill="#1f2430"/>
+  <rect x="4" y="8" width="40" height="7" rx="5" fill="#3a4252"/>
+  <circle cx="10" cy="11.5" r="1.6" fill="#ff5f56"/>
+  <circle cx="15.5" cy="11.5" r="1.6" fill="#ffbd2e"/>
+  <circle cx="21" cy="11.5" r="1.6" fill="#27c93f"/>
+  <rect x="4" y="15" width="40" height="25" fill="#0d1117" opacity="0.85"/>
+  <text x="9" y="27" font-family="monospace" font-size="9" fill="#27c93f">$</text>
+  <text x="16" y="27" font-family="monospace" font-size="9" fill="#8ab4f8">tmux</text>
+  <rect x="9" y="31" width="22" height="2" rx="1" fill="#586e75"/>
+  <rect x="9" y="35" width="12" height="2" rx="1" fill="#586e75" opacity="0.6"/>
+  <rect x="33" y="31" width="7" height="6" rx="1" fill="#27c93f" opacity="0.35"/>
+</svg>

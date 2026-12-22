@@ -182,7 +182,8 @@ The
 **Window** switcher (`src/plugins/window/`) focuses open windows on KDE via
 `win <words>` (KWin's WindowsRunner over D-Bus). The **Audio Sink** plugin
 (`src/plugins/audio/`) switches the default output with `/sink <words>`
-(Ctrl+D mutes). Full specification and
+(Ctrl+D mutes), and **Tmux** (`src/plugins/tmux/`) jumps between sessions
+with `/tmux <words>` (Ctrl+D kills the selected one). Full specification and
 per-plugin dependencies: [`docs/plugin.md`](docs/plugin.md).
 
 ## CLI Commands

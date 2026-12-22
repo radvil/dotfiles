@@ -31,6 +31,9 @@
     },
     "audio": {
       "enabled": true
+    },
+    "tmux": {
+      "enabled": true
     }
   }
 }
