@@ -8,11 +8,11 @@ Window {
     readonly property int searchAnchorY: Math.max(80, Math.round(screenH * 0.25))
 
     // Equal block & inline padding around the search pill
-    readonly property int panelPad: 24
-    readonly property int searchHeight: 88
+    readonly property int panelPad: 0
+    readonly property int searchHeight: 90
     readonly property int searchRadius: Math.round((searchHeight + panelPad * 2) / 2)
 
-    readonly property int rowHeight: 92
+    readonly property int rowHeight: 80
     readonly property int rowSpacing: 8
     readonly property int maxVisibleRows: 6
 
@@ -22,7 +22,7 @@ Window {
         ? 0
         : Math.min(maxListHeight, visibleRowCount * rowHeight + Math.max(0, visibleRowCount - 1) * rowSpacing + 16)
 
-    width: 1080
+    width: 960
     height: searchAnchorY + searchHeight + panelPad * 2 + maxListHeight + 24
     visible: false
     flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool
@@ -138,7 +138,7 @@ Window {
                 Text {
                     text: "⌕"
                     color: queryInput.activeFocus ? root.accentColor : root.mutedColor
-                    font.pixelSize: 36
+                    font.pixelSize: 56
                 }
 
                 TextField {
@@ -223,7 +223,7 @@ Window {
         y: searchPanel.y + searchPanel.height + 16
         width: parent.width
         height: root.activeListHeight
-        radius: 32
+        radius: root.searchRadius
         color: root.panelBg
 
         ListView {
@@ -240,22 +240,22 @@ Window {
                 readonly property bool isSelected: index === root.selectedIndex
                 width: ListView.view.width
                 height: root.rowHeight
-                radius: 26
+                radius: root.searchRadius
                 color: isSelected
                     ? root.itemActiveBg
                     : (rowMouse.containsMouse ? root.itemHoverBg : root.panelBg)
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 24
+                    anchors.leftMargin: 12
                     anchors.rightMargin: 28
-                    spacing: 24
+                    spacing: 18
 
                     Rectangle {
                         width: 64
                         height: 64
-                        radius: 18
-                        color: root.panelBg
+                        radius: 99
+                        color: root.panelBg || "transparent"
 
                         Image {
                             id: appIcon
@@ -283,9 +283,9 @@ Window {
 
                         Text {
                             text: modelData.name
-                            color: root.fgColor
+                            color: isSelected ? root.fgColor : root.mutedColor
                             font.pixelSize: 28
-                            font.weight: isSelected ? Font.DemiBold : Font.Medium
+                            font.weight: isSelected ? Font.Medium : Font.Medium
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                         }
@@ -293,7 +293,8 @@ Window {
                         Text {
                             text: modelData.exec
                             color: root.mutedColor
-                            font.pixelSize: 22
+                            font.pixelSize: 16
+                            font.italic: true
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                         }
