@@ -1,0 +1,37 @@
+{
+  "name": "neoscope",
+  "description": "Neo search to replace krunner",
+  // Packages only. Session wiring (mask KRunner, enable service)
+  // lives in builds/<distro>.sh -> builds/install.sh.
+  "builds": {
+    "nobara": ["sudo dnf install python3-pyqt6 -y"],
+    "fedora": ["sudo dnf install python3-pyqt6 -y"],
+    "cachyos": ["sudo pacman -S python-pyqt6 --noconfirm"],
+    "arch": ["sudo pacman -S python-pyqt6 --noconfirm"]
+  },
+  "configs": [
+    {
+      "from": "./src/neoscope",
+      "to": "~/.local/bin/neoscope",
+      "method": "symlink",
+      "force": true,
+      "tags": ["*"]
+    },
+    {
+      "from": "./src/neoscope.service",
+      "to": "~/.config/systemd/user/neoscope.service",
+      "method": "copy",
+      "force": true,
+      "tags": ["*"]
+    }
+ ],
+  "cleanup": [
+    "systemctl --user unmask plasma-krunner.service || true",
+    "systemctl --user start plasma-krunner.service || true",
+    "systemctl --user disable --now neoscope.service || true",
+    "systemctl --user daemon-reload || true",
+    "rm -rf ~/.config/systemd/user/neoscope.service",
+    "rm -rf ~/.local/bin/neoscope"
+  ]
+}
+

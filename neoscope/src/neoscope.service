@@ -1,0 +1,16 @@
+[Unit]
+Description=Neoscope Instant Launcher Daemon
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/neoscope daemon
+Restart=on-failure
+RestartSec=2
+# Apps launched from the overlay inherit this unit's cgroup; without this,
+# restarting/stopping the service would kill them too (terminal, browser...).
+KillMode=process
+
+[Install]
+WantedBy=graphical-session.target
