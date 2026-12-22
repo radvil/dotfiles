@@ -29,3 +29,6 @@ fish/src/completions/nx.fish
 
 # Per-app data backup for manual restore (flatpak/builds/install-apps.sh), not installed by any manifest
 flatpak/src/apps.zip
+
+# Python bytecode
+__pycache__/
