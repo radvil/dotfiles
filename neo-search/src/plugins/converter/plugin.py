@@ -2,7 +2,8 @@
 
 Triggers (see docs/plugin.md §9c):
   - units:    ``<number> <unit> [to|in <unit>]`` — ``100 km to miles``,
-              ``72f``, ``5 kg`` (sensible default partner when omitted)
+              ``72f``, ``5 kg`` (sensible default partner when omitted);
+              bare pairs (``feet to meters``) default the amount to 1
   - currency: ``<amount> <CODE> [to|in <CODE>]``, code-first and
               symbol forms — ``1000000 IDR to USD``, ``USD 50 to IDR``,
               ``$50 to IDR``, ``50rb IDR`` (rb/ribu ×10³, jt/juta ×10⁶).
@@ -126,6 +127,10 @@ _MULTIPLIER = r"(?:rb|ribu|jt|juta|k)?"
 _UNIT_RE = re.compile(
     rf"^\s*(?P<amount>{_AMOUNT})\s*(?P<unit>[A-Za-z°]+)"
     rf"(?:\s*(?i:to|in)\s+(?P<target>[A-Za-z°]+))?\s*$"
+)
+# Bare pair without an amount defaults to 1: "feet to meters", "km to miles".
+_BARE_PAIR_RE = re.compile(
+    r"^\s*(?P<unit>[A-Za-z°]+)\s+(?i:to|in)\s+(?P<target>[A-Za-z°]+)\s*$"
 )
 _CUR_AFTER_RE = re.compile(
     rf"^\s*(?P<amount>{_AMOUNT}{_MULTIPLIER})\s*"
@@ -387,13 +392,19 @@ def _currency_result(query: str, ctx: dict) -> dict | None:
 def _unit_result(query: str) -> dict | None:
     # Original case preserved: Mb (megabit) != MB (megabyte).
     m = _UNIT_RE.match(query.strip())
-    if not m:
-        return None
-    amount = _parse_amount(m.group("amount"))
-    if amount is None:
-        return None
-    src_token = m.group("unit")
-    dst_token = m.group("target")
+    if m:
+        amount = _parse_amount(m.group("amount"))
+        if amount is None:
+            return None
+        src_token = m.group("unit")
+        dst_token = m.group("target")
+    else:
+        bare = _BARE_PAIR_RE.match(query.strip())
+        if not bare:
+            return None
+        amount = 1.0
+        src_token = bare.group("unit")
+        dst_token = bare.group("target")
 
     if src_token.lower().lstrip("°") in _TEMP_TOKENS or src_token.lower() in ("°c", "°f"):
         src = _canonical_unit(src_token)

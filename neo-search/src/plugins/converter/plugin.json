@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "api": 1,
   "enabled": true,
-  "description": "Convert units and currencies: 100 km to miles, 72f, 1000000 IDR to USD. Enter copies the converted value, Alt+Enter copies the full equation. Currency rates are fetched in the background and cached; length/weight/volume/data/time/temperature work offline.",
+  "description": "Convert units and currencies: 100 km to miles, feet to meters (defaults to 1), 72f, 1000000 IDR to USD. Enter copies the converted value, Alt+Enter copies the full equation. Currency rates are fetched in the background and cached; length/weight/volume/data/time/temperature work offline.",
   "icon": "converter.svg",
   "searchBarIcon": "converter.svg",
   "showWhen": "always",

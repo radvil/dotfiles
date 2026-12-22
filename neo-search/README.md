@@ -134,7 +134,9 @@ shows for arithmetic queries (`2+2`, `sqrt(16)`, or `=…`/`calc …`) and copie
 the result to the clipboard (Alt+Enter copies the full expression). The
 **Converter** plugin (`src/plugins/converter/`) handles units offline
 (`100 km to miles`, `72f`) and currency with background-cached rates
-(`1000000 IDR to USD`). Full specification: [`docs/plugin.md`](docs/plugin.md).
+(`1000000 IDR to USD`). The **YouTube** plugin (`src/plugins/youtube/`)
+triggers on a `yt ` / `youtube ` prefix and opens the results page
+(Alt+Enter = private window). Full specification: [`docs/plugin.md`](docs/plugin.md).
 
 ## CLI Commands
 

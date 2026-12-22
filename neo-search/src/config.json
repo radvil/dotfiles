@@ -13,6 +13,9 @@
     },
     "converter": {
       "enabled": true
+    },
+    "youtube": {
+      "enabled": true
     }
   }
 }

@@ -625,9 +625,20 @@ def _load_daemon_classes():
                 }
                 for _score, app in scored[:limit]
             ]
-            # Plugin results follow app results. Plugins with
-            # showWhen="no_results" only appear when nothing matched.
-            for plugin in self.plugins.values():
+            # Plugin results follow app results. Always-visible
+            # plugins run first (discovery order); no_results
+            # fallbacks only appear if nothing matched yet — so an
+            # explicit prefix result (e.g. yt …) suppresses Google.
+            ordered_plugins = [
+                p
+                for p in self.plugins.values()
+                if p["manifest"].get("showWhen", "always") != "no_results"
+            ] + [
+                p
+                for p in self.plugins.values()
+                if p["manifest"].get("showWhen", "always") == "no_results"
+            ]
+            for plugin in ordered_plugins:
                 manifest = plugin["manifest"]
                 if manifest.get("showWhen", "always") == "no_results" and results:
                     continue

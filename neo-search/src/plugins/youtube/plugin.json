@@ -1,0 +1,14 @@
+{
+  "id": "youtube",
+  "name": "YouTube Search",
+  "version": "1.0.0",
+  "api": 1,
+  "enabled": true,
+  "description": "Search YouTube by prefix: yt <query> or youtube <query>. Enter opens the results page in the default browser, Alt+Enter in a private window.",
+  "icon": "youtube.svg",
+  "searchBarIcon": "youtube.svg",
+  "showWhen": "always",
+  "options": {
+    "url": "https://www.youtube.com/results?search_query={query}"
+  }
+}

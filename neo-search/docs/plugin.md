@@ -244,8 +244,11 @@ Daemon-added fields (plugins must not set these):
 1. App results first, in the existing relevance order
    (prefix > substring-in-name > substring-in-exec), capped at
    `maxResults`.
-2. Then plugin results, in plugin discovery order (directory name),
-   each plugin's results in the order it returned them.
+2. Then plugin results: `always` plugins first (discovery order =
+   directory name), then `no_results` fallbacks (discovery order),
+   each plugin's results in the order it returned them. Running
+   fallbacks last means an explicit-prefix result suppresses them
+   (e.g. `yt …` hides the Google fallback).
 3. `showWhen: "no_results"` plugins are skipped when any earlier
    result already exists (app or an earlier plugin's, in discovery
    order) — e.g. a matching Calculator result suppresses the Google
@@ -392,10 +395,10 @@ sharing parser/result/clipboard logic:
   plus `rb`/`ribu` (×10³) and `jt`/`juta` (×10⁶) suffixes.
 - **No target**: sensible default partner per unit (`km→mi`,
   `kg→lb`, `f→°C`…); currency defaults to `options.defaultCurrency`
-  (USD), or IDR when the source is USD. **No amount** (currency
-  only): an explicit bare pair (`USD to IDR`) defaults to 1 — a
-  rate lookup. Bare unit words (`feet to meters`) deliberately
-  don't trigger; money values < 1 render in decimal, not exponent
+  (USD), or IDR when the source is USD. **No amount**: an explicit
+  bare pair defaults to 1 — `USD to IDR` (rates) and `feet to meters`
+  (units; both sides must be known units, so false positives are
+  negligible). Money values < 1 render in decimal, not exponent
   form (`1 IDR = 0.0000625 USD`).
 - **Categories**: length, mass, volume, data (decimal SI), time —
   factor tables to a base unit; temperature is affine (offset math).
@@ -415,6 +418,30 @@ sharing parser/result/clipboard logic:
   fully-offline operation.
 - **Activation**: Enter copies `<value> <unit>`, Alt+Enter copies
   the full equation — same clipboard pattern as Calculator.
+
+### 9d. YouTube Search
+
+`src/plugins/youtube/` — prefix-triggered web search, modelled on
+Google but with an explicit intent signal:
+
+| Query | Result |
+|---|---|
+| `yt lofi beats`, `youtube lofi beats`, `YT: lofi` | “Search YouTube for "lofi beats"” |
+| `lofi beats` (no prefix) | nothing — never clutters, never competes with the Google fallback |
+
+- Prefix (`yt `, `youtube `, optional `:`) is stripped; the rest is
+  `quote_plus`-encoded into `options.url`
+  (`https://www.youtube.com/results?search_query={query}`).
+- Enter opens the results page in the default browser; Alt+Enter
+  opens it in a private window (same auto-detection and flag mapping
+  as Google, §9). Because the plugin is `showWhen: "always"` and
+  fallbacks evaluate last (§6), a prefixed query suppresses the
+  Google fallback instead of stacking under it.
+- Icon: shipped `youtube.svg` (play button), also declared as
+  `searchBarIcon`.
+- Deliberately v1: Alt+Enter does **not** open the first video —
+  that would require fetching/parsing the results page per query
+  (slow, fragile), against the instant-search model.
 
 ## 10. Testing a plugin
 
