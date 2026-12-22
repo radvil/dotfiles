@@ -1,0 +1,4 @@
+singleton Theme 1.0 Theme.qml
+SearchPanel 1.0 SearchPanel.qml
+ResultsPanel 1.0 ResultsPanel.qml
+ResultRow 1.0 ResultRow.qml

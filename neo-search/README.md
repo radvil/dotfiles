@@ -187,7 +187,7 @@ neo-search flush
 When the `neo-search` window is open:
 
 - **`↑` / `↓`** — Move selection up/down
-- **`←` / `→`** — Cycle built-in colorschemes (automatically turns `followSystem` off)
+- **`Ctrl+H` / `Ctrl+L`** — Cycle built-in colorschemes (automatically turns `followSystem` off)
 - **`Enter`** — Launch the selected application
 - **`Esc`** — Close the overlay
 - **System / Theme button** — Click to toggle between `followSystem` and the active built-in colorscheme
