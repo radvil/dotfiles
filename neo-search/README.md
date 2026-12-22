@@ -138,7 +138,9 @@ the result to the clipboard (Alt+Enter copies the full expression). The
 triggers on a `yt ` / `youtube ` prefix and opens the results page
 (Alt+Enter = private window). The **Color** plugin (`src/plugins/color/`)
 converts hex/rgb/hsl/hsv with alpha (`#ff003380`, `rgba(255,0,51,0.5)`)
-and shows the color itself as a swatch in the search bar. Full specification: [`docs/plugin.md`](docs/plugin.md).
+and shows the color itself as a swatch in the search bar. The **Emoji**
+picker (`src/plugins/emoji/`) triggers on `emoji <name>` or `:shortcode:`
+and copies the emoji (Alt+Enter copies the shortcode). Full specification: [`docs/plugin.md`](docs/plugin.md).
 
 ## CLI Commands
 

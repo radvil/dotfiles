@@ -1,0 +1,11 @@
+{
+  "id": "emoji",
+  "name": "Emoji Picker",
+  "version": "1.0.0",
+  "api": 1,
+  "enabled": true,
+  "description": "Search emoji by name: emoji fire, emoji thumbs up, or :rocket:. Enter copies the emoji, Alt+Enter copies its :shortcode:. Index is built from Python's unicodedata at load — no network, no data files.",
+  "icon": "emoji.svg",
+  "searchBarIcon": "emoji.svg",
+  "showWhen": "always"
+}

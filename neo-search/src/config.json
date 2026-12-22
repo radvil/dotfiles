@@ -19,6 +19,9 @@
     },
     "color": {
       "enabled": true
+    },
+    "emoji": {
+      "enabled": true
     }
   }
 }

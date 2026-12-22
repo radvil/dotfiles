@@ -475,6 +475,25 @@ Google but with an explicit intent signal:
   `$XDG_RUNTIME_DIR/neo-search-color-swatches/`; the shipped
   `palette.svg` is the fallback if writing fails.
 
+### 9f. Emoji Picker
+
+`src/plugins/emoji/` — explicit-trigger emoji search:
+
+| Query | Result |
+|---|---|
+| `emoji fire` | 🔥 first (exact name match), then related |
+| `:rocket:` / `:fire` | shortcode form, same ranking |
+| `fire` (no prefix) | nothing — never hijacks plain searches |
+
+- Index is generated at load from `unicodedata` symbol codepoints
+  in the emoji blocks (~2k entries, no network/data file), plus a
+  small alias table for natural short names (`smile`, `heart`, …).
+  ZWJ sequences (👨‍💻) are v1-out-of-scope.
+- Ranking: exact name/slug > name prefix > all-terms > any-term,
+  capped at 12 results.
+- Enter copies the emoji character; Alt+Enter copies its
+  `:shortcode:`. Icon + search-bar icon: shipped `emoji.svg`.
+
 ## 10. Testing a plugin
 
 1. `python3 -m py_compile src/neo-search src/plugins/<id>/plugin.py`
