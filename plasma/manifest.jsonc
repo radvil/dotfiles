@@ -3,6 +3,7 @@
   "description": "KDE Plasma config",
   "builds": {
     "nobara": ["rm -rf ~/.cache/plasmashell/qmlcache"],
+    "cachyos": ["rm -rf ~/.cache/plasmashell/qmlcache"],
   },
   "configs": [
     {

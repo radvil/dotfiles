@@ -1,12 +1,6 @@
 #!/usr/bin/env bash
-
-function setup() {
-  local installer
-  installer=$(dirname "$0")/nobara.sh
-  chmod +x "$installer"
-  bash -c "$installer"
-}
-
-setup
-
-unset setup
+# Distro entry point (installer runs builds/<distro>.sh):
+# cachyos shares the nobara restore (same KDE/SDDM paths).
+set -euo pipefail
+installer="$(realpath "$(dirname "${BASH_SOURCE[0]}")/nobara.sh")"
+bash "$installer"

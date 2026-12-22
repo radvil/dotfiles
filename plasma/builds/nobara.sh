@@ -1,12 +1,6 @@
 #!/usr/bin/env bash
-
-function setup() {
-  local installer
-  installer="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../scripts/plasma-tools.sh"
-  chmod +x "$installer"
-  bash -c "$installer --restore-all"
-}
-
-setup
-
-unset setup
+# Distro entry point (installer runs builds/<distro>.sh):
+# restore configs + assets via the distro-agnostic tools script.
+set -euo pipefail
+installer="$(realpath "$(dirname "${BASH_SOURCE[0]}")/../scripts/plasma-tools.sh")"
+bash "$installer" --restore-all
