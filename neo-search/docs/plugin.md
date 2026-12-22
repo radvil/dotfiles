@@ -565,6 +565,30 @@ watcher of its own:
   manifest `keybindings` + `handle_action`, §7b); the list refreshes
   in place with the selection preserved.
 
+### 9h. Window Switcher (KWin)
+
+`src/plugins/window/` — lists and focuses open windows on KDE Plasma
+by talking to KWin's `WindowsRunner` (`org.kde.krunner1` on
+`/WindowsRunner`) through `busctl` (systemd, always present):
+
+| Query | Result |
+|---|---|
+| `win`, `w/` | all open windows (KWin's empty-query listing) |
+| `win firefox`, `w/firefox`, `win security` | title/app-substring filtered by KWin |
+| `window:` / `win:` prefixes | same, colon form |
+
+- `Match(query)` returns `a(sssida{sv})`; the plugin parses
+  `busctl --user --json=short` output and keeps `(matchId, text)`,
+  splitting `Title - App` for the subtitle. Capped by
+  `options.limit` (default 8), cached per query for 0.5s.
+- **Enter** runs `Run(matchId, "")` — `Actions()` is empty, so `""`
+  is KWin's default action (activate/focus the window). Overlay then
+  hides via the normal activation path.
+- **Plasma-only**: without KWin on the session bus nothing matches
+  (dormant, like clipboard without cliphist); other desktops are
+  unaffected. `busctl` missing → one warning, dormant.
+- No `clear_cache` payload (in-memory query cache only, returns 0).
+
 ## 10. Testing a plugin
 
 1. `python3 -m py_compile src/neo-search src/plugins/<id>/plugin.py`

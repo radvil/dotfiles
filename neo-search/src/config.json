@@ -25,6 +25,9 @@
     },
     "clipboard": {
       "enabled": true
+    },
+    "window": {
+      "enabled": true
     }
   }
 }

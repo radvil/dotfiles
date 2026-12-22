@@ -142,7 +142,9 @@ and shows the color itself as a swatch in the search bar. The **Emoji**
 picker (`src/plugins/emoji/`) triggers on `emoji <name>` or `:shortcode:`
 and copies the emoji (Alt+Enter copies the shortcode). The **Clipboard**
 plugin (`src/plugins/clipboard/`) searches cliphist history via `clip <words>`
-(optional dependency: needs `cliphist` running; dormant without it). Full specification: [`docs/plugin.md`](docs/plugin.md).
+(optional dependency: needs `cliphist` running; dormant without it). The
+**Window** switcher (`src/plugins/window/`) focuses open windows on KDE via
+`win <words>` (KWin's WindowsRunner over D-Bus). Full specification: [`docs/plugin.md`](docs/plugin.md).
 
 ## CLI Commands
 

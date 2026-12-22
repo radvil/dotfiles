@@ -1,0 +1,14 @@
+{
+  "id": "window",
+  "name": "Window Switcher",
+  "version": "1.0.0",
+  "api": 1,
+  "enabled": true,
+  "description": "Find and focus open windows: win <words> or w/<words> (or just win / w/ to list them). Talks to KWin's WindowsRunner over D-Bus via busctl (KDE Plasma only; dormant elsewhere). Enter focuses the window.",
+  "icon": "window.svg",
+  "searchBarIcon": "window.svg",
+  "showWhen": "always",
+  "options": {
+    "limit": 8
+  }
+}
