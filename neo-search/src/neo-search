@@ -595,7 +595,10 @@ def _load_daemon_classes():
 
         @pyqtSlot(str, result="QVariantList")
         def search(self, query: str):
-            q = query.strip().lower()
+            # Apps match case-insensitively; plugins receive the
+            # original case (data units: MB megabyte vs Mb megabit).
+            raw_q = query.strip()
+            q = raw_q.lower()
             if not q:
                 return []
             limit = int(self.config.get("maxResults", 10))
@@ -629,14 +632,14 @@ def _load_daemon_classes():
                 if manifest.get("showWhen", "always") == "no_results" and results:
                     continue
                 ctx = {
-                    "query": q,
+                    "query": raw_q,
                     "options": manifest.get("options") or {},
                     "config": _plugin_config_section(
                         self.config, manifest["id"]
                     ),
                 }
                 try:
-                    items = plugin["module"].search(q, ctx)
+                    items = plugin["module"].search(raw_q, ctx)
                 except Exception as exc:  # noqa: BLE001 - isolate plugins
                     logger.warning(
                         "Plugin %s search failed: %s", manifest["id"], exc

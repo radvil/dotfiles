@@ -79,7 +79,8 @@ def _extract(query: str) -> tuple[str, bool]:
 def _looks_like_math(expr: str) -> bool:
     if any(ch in expr for ch in _OPERATOR_CHARS):
         return True
-    return any(f"{name}(" in expr for name in _FUNCTIONS)
+    lowered = expr.lower()
+    return any(f"{name}(" in lowered for name in _FUNCTIONS)
 
 
 def search(query: str, ctx: dict) -> list[dict]:
@@ -136,7 +137,8 @@ def _copy(text: str) -> None:
 
 
 def _evaluate(expr: str) -> float | int | None:
-    normalized = expr.replace("^", "**").replace("×", "*").replace("÷", "/")
+    # Function/constant names are case-insensitive (SQRT == sqrt).
+    normalized = expr.lower().replace("^", "**").replace("×", "*").replace("÷", "/")
     try:
         tree = ast.parse(normalized, mode="eval")
     except (SyntaxError, ValueError):

@@ -131,8 +131,10 @@ directory in or out and reload — no other changes needed. The bundled
 when no app matches it offers a Google search (Enter = default browser,
 Alt+Enter = private window). The **Calculator** plugin (`src/plugins/calculator/`)
 shows for arithmetic queries (`2+2`, `sqrt(16)`, or `=…`/`calc …`) and copies
-the result to the clipboard (Alt+Enter copies the full expression). Full
-specification: [`docs/plugin.md`](docs/plugin.md).
+the result to the clipboard (Alt+Enter copies the full expression). The
+**Converter** plugin (`src/plugins/converter/`) handles units offline
+(`100 km to miles`, `72f`) and currency with background-cached rates
+(`1000000 IDR to USD`). Full specification: [`docs/plugin.md`](docs/plugin.md).
 
 ## CLI Commands
 

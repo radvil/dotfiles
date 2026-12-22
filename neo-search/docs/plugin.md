@@ -376,6 +376,46 @@ The general lesson for trigger design: implicit detection needs a
 don't have), plus an explicit escape-hatch prefix for edge cases —
 never trigger on plain words/numbers alone.
 
+### 9c. Converter (units + currency)
+
+`src/plugins/converter/` — one plugin, two internal categories
+sharing parser/result/clipboard logic:
+
+| Query | Result |
+|---|---|
+| `100 km to miles`, `5 kg`, `72f`, `90 min` | unit conversion (static tables, **offline**) |
+| `1000000 IDR to USD`, `USD 50 to IDR`, `$50 to IDR`, `50rb IDR` | currency conversion (cached rates) |
+
+- **Trigger**: `<number> <unit> [to|in <unit>]` for units; amount +
+  ISO code/symbol (`$ € £ ¥`, `Rp`) for currency. Amounts accept
+  US (`1,000.50`) and Indonesian (`1.000.000`, `1.000,50`) formats,
+  plus `rb`/`ribu` (×10³) and `jt`/`juta` (×10⁶) suffixes.
+- **No target**: sensible default partner per unit (`km→mi`,
+  `kg→lb`, `f→°C`…); currency defaults to `options.defaultCurrency`
+  (USD), or IDR when the source is USD. **No amount** (currency
+  only): an explicit bare pair (`USD to IDR`) defaults to 1 — a
+  rate lookup. Bare unit words (`feet to meters`) deliberately
+  don't trigger; money values < 1 render in decimal, not exponent
+  form (`1 IDR = 0.0000625 USD`).
+- **Categories**: length, mass, volume, data (decimal SI), time —
+  factor tables to a base unit; temperature is affine (offset math).
+  Cross-category targets (`100 km to kg`) yield no result. Data is
+  case-sensitive where it matters: exact-case `Kb/Mb/Gb/Tb` are
+  *bits* (`1 GB = 8000 Mb`), every other casing is bytes
+  (`1 GB = 1000 MB`). The daemon passes plugins the original-case
+  query for this; app matching stays case-insensitive.
+- **Currency needs the network, but search never waits for it**:
+  rates are fetched on a background thread (ExchangeRate-API open
+  endpoint by default, configurable via `options.ratesUrl`),
+  cached in memory, refreshed hourly. `search()` reads only the
+  cache: no cache yet → currency results suppressed, units keep
+  working; stale cache (>1 day) → result labelled
+  `rates cached Nd ago`. Disable entirely with
+  `"options": {"currency": false}` (or the config override) for
+  fully-offline operation.
+- **Activation**: Enter copies `<value> <unit>`, Alt+Enter copies
+  the full equation — same clipboard pattern as Calculator.
+
 ## 10. Testing a plugin
 
 1. `python3 -m py_compile src/neo-search src/plugins/<id>/plugin.py`
