@@ -136,7 +136,9 @@ the result to the clipboard (Alt+Enter copies the full expression). The
 (`100 km to miles`, `72f`) and currency with background-cached rates
 (`1000000 IDR to USD`). The **YouTube** plugin (`src/plugins/youtube/`)
 triggers on a `yt ` / `youtube ` prefix and opens the results page
-(Alt+Enter = private window). Full specification: [`docs/plugin.md`](docs/plugin.md).
+(Alt+Enter = private window). The **Color** plugin (`src/plugins/color/`)
+converts hex/rgb/hsl/hsv with alpha (`#ff003380`, `rgba(255,0,51,0.5)`)
+and shows the color itself as a swatch in the search bar. Full specification: [`docs/plugin.md`](docs/plugin.md).
 
 ## CLI Commands
 
@@ -147,6 +149,7 @@ triggers on a `yt ` / `youtube ` prefix and opens the results page
 | `neo-search toggle [seed]` | Toggles the overlay (this is what the global shortcut should bind to). |
 | `neo-search hide` | Hides the overlay and clears any pending buffer. |
 | `neo-search reload` | Reloads config and plugins in the running daemon (after editing `config.json` or adding/removing plugins). |
+| `neo-search clear-cache` | Clears plugin caches (color swatches on disk, currency rates in memory) via each plugin's optional `clear_cache()` hook and prints a per-plugin size summary with total freed; works even with the daemon stopped for on-disk caches. |
 | `neo-search buffer-key <key>` | Buffers a keystroke (`a-z`, `0-9`, space, `-`, `.`, `Backspace`, `Return`, `Escape`) and ensures the overlay is visible. |
 | `neo-search flush` | Flushes the buffered text into the search line (and launches the top match if `Return` was buffered). |
 | `neo-search list-colorschemes` | Lists available JSON colorschemes found in `colorschemes/`. |

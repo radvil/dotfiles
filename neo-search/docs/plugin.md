@@ -193,6 +193,21 @@ Called when the user activates one of this plugin's results.
   logged by the daemon — but prefer handling expected errors locally
   with a warning log.
 
+### `clear_cache() -> None` (optional)
+
+Called by `neo-search clear-cache` (daemon IPC `clear_cache`) for
+every loaded plugin defining it. Use it to drop caches you own:
+files under `$XDG_RUNTIME_DIR`, in-memory tables, etc. Must be
+fast, idempotent, and safe when caches are already empty; spawn a
+thread if a refetch is needed (Converter does exactly this for
+currency rates). Plugins without the hook are skipped; the CLI
+also sweeps the color-swatch directory directly so clearing works
+while the daemon is down (in-memory caches die with the daemon
+anyway). Return an `int` (bytes freed, e.g. on-disk file sizes or
+the serialized size of an in-memory table) and the CLI aggregates
+it into a per-plugin + total summary:
+`Cleared caches: color (1.2 KiB), converter (4.1 KiB) — total 5.3 KiB freed`.
+
 ### Minimal example
 
 ```python
@@ -442,6 +457,23 @@ Google but with an explicit intent signal:
 - Deliberately v1: Alt+Enter does **not** open the first video —
   that would require fetching/parsing the results page per query
   (slow, fragile), against the instant-search model.
+
+### 9e. Color Converter
+
+`src/plugins/color/` — pure computation, alpha-aware:
+
+- **Accepted**: `#rgb`/`#rgba`/`#rrggbb`/`#rrggbbaa`, `rgb()`/`rgba()`
+  (0–255 or % channels), `hsl()`/`hsla()`, `hsv()`/`hsb()`, and a
+  small named-color table (incl. `transparent`). Alpha as 0–1 float,
+  %, or hex byte. Out-of-range channels clamp (browser-style).
+- **Results**: one row per format (HEX, RGB, HSL, HSV); alpha < 1
+  renders the `a`-forms (`#RRGGBBAA`, `rgba()`, `hsla()`). Enter
+  copies the selected format, Alt+Enter copies all four lines.
+- **Swatch icon**: each result's `icon` *and* `searchBarIcon` is a
+  generated swatch SVG of the exact color (checkerboard under
+  transparency), cached per RGBA value under
+  `$XDG_RUNTIME_DIR/neo-search-color-swatches/`; the shipped
+  `palette.svg` is the fallback if writing fails.
 
 ## 10. Testing a plugin
 

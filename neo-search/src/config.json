@@ -1,6 +1,6 @@
 {
-  "followSystem": true,
-  "activeColorscheme": "tokyonight",
+  "followSystem": false,
+  "activeColorscheme": "catppuccin",
   "bufferTimeoutMs": 2000,
   "maxResults": 12,
   "searchPosition": "center",
@@ -15,6 +15,9 @@
       "enabled": true
     },
     "youtube": {
+      "enabled": true
+    },
+    "color": {
       "enabled": true
     }
   }

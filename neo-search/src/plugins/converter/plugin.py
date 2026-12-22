@@ -121,6 +121,14 @@ _RATES: dict[str, float] | None = None
 _RATES_AT = 0.0
 _RATES_STARTED = False
 _RATES_LOCK = threading.Lock()
+_RATES_URL = _DEFAULT_RATES_URL
+
+
+def _store_rates(rates: dict[str, float]) -> None:
+    global _RATES, _RATES_AT
+    with _RATES_LOCK:
+        _RATES = rates
+        _RATES_AT = time.time()
 
 _AMOUNT = r"\d[\d.,]*"
 _MULTIPLIER = r"(?:rb|ribu|jt|juta|k)?"
@@ -264,7 +272,6 @@ def _is_number(v: object) -> bool:
 
 
 def _refresh_loop(url: str, interval: float) -> None:
-    global _RATES, _RATES_AT
     while True:
         try:
             rates = _fetch_rates(url)
@@ -272,15 +279,31 @@ def _refresh_loop(url: str, interval: float) -> None:
             logger.warning("Currency rate fetch failed: %s", exc)
             time.sleep(300)
             continue
-        with _RATES_LOCK:
-            _RATES = rates
-            _RATES_AT = time.time()
+        _store_rates(rates)
         logger.info("Currency rates refreshed (%d currencies)", len(rates))
         time.sleep(interval)
 
 
+def _fetch_once(url: str) -> None:
+    try:
+        _store_rates(_fetch_rates(url))
+    except Exception as exc:  # noqa: BLE001 - best-effort refetch after clear
+        logger.warning("Currency rate fetch failed: %s", exc)
+
+
+def clear_cache() -> int:
+    """Drop cached rates and refetch in the background; return approx. bytes dropped."""
+    global _RATES, _RATES_AT
+    with _RATES_LOCK:
+        dropped = len(json.dumps(_RATES).encode()) if _RATES else 0
+        _RATES = None
+        _RATES_AT = 0.0
+    threading.Thread(target=_fetch_once, args=(_RATES_URL,), daemon=True).start()
+    return dropped
+
+
 def _ensure_rates(options: dict) -> None:
-    global _RATES_STARTED
+    global _RATES_STARTED, _RATES_URL
     if _RATES_STARTED:
         return
     with _RATES_LOCK:
@@ -288,6 +311,7 @@ def _ensure_rates(options: dict) -> None:
             return
         _RATES_STARTED = True
     url = str(options.get("ratesUrl") or _DEFAULT_RATES_URL)
+    _RATES_URL = url
     try:
         interval = float(options.get("refreshSeconds") or 3600)
     except (TypeError, ValueError):

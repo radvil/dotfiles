@@ -7,6 +7,7 @@ import json
 import logging
 import os
 import shlex
+import shutil
 import socket
 import subprocess
 import sys
@@ -475,6 +476,23 @@ def _load_daemon_classes():
                 self.plugins = load_plugins(self.config)
                 self.paletteChanged.emit()
                 return {"ok": True}
+            if cmd == "clear_cache":
+                cleared = []
+                sizes: dict[str, int] = {}
+                for plugin_id, plugin in self.plugins.items():
+                    hook = getattr(plugin["module"], "clear_cache", None)
+                    if not callable(hook):
+                        continue
+                    try:
+                        freed = hook()
+                        cleared.append(plugin_id)
+                        if isinstance(freed, int) and not isinstance(freed, bool):
+                            sizes[plugin_id] = freed
+                    except Exception as exc:  # noqa: BLE001 - isolate plugins
+                        logger.warning(
+                            "Plugin %s clear_cache failed: %s", plugin_id, exc
+                        )
+                return {"ok": True, "cleared": cleared, "sizes": sizes}
             if cmd == "open":
                 seed = msg.get("seed", "")
                 self._visible = True
@@ -756,6 +774,18 @@ def run_daemon():
     sys.exit(app.exec())
 
 
+def _format_bytes(size: int) -> str:
+    if size < 1024:
+        return f"{size} B"
+    value = size / 1024
+    unit = "KiB"
+    if value >= 1024:
+        value /= 1024
+        unit = "MiB"
+    text = f"{value:.1f}".removesuffix(".0")
+    return f"{text} {unit}"
+
+
 def main():
     parser = argparse.ArgumentParser(prog="neo-search")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -770,6 +800,7 @@ def main():
 
     sub.add_parser("hide")
     sub.add_parser("reload")
+    sub.add_parser("clear-cache")
     sub.add_parser("flush")
     sub.add_parser("list-colorschemes")
 
@@ -833,6 +864,43 @@ def main():
     elif args.command == "reload":
         ipc_or_exit({"cmd": "reload_config"})
         print("Config and plugins reloaded")
+    elif args.command == "clear-cache":
+        # Plugin hooks clear in-memory caches (e.g. currency rates)
+        # and report bytes freed; also sweep on-disk color swatches
+        # directly so this works when the daemon is not running.
+        resp = send_ipc({"cmd": "clear_cache"})
+        cleared = list(resp.get("cleared") or []) if resp.get("ok") else []
+        sizes = dict(resp.get("sizes") or {}) if resp.get("ok") else {}
+        swatch_dir = (
+            Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
+            / "neo-search-color-swatches"
+        )
+        local_size = 0
+        if swatch_dir.exists():
+            for path in swatch_dir.rglob("*"):
+                try:
+                    if path.is_file():
+                        local_size += path.stat().st_size
+                except OSError:
+                    continue
+        shutil.rmtree(swatch_dir, ignore_errors=True)
+        if local_size and "color" not in sizes:
+            sizes["color"] = local_size
+            if "color" not in cleared:
+                cleared.append("color")
+        parts = [
+            f"{name} ({_format_bytes(sizes[name])})" if name in sizes else name
+            for name in cleared
+        ]
+        total = sum(sizes.values())
+        summary = ", ".join(parts) if parts else "nothing cached"
+        if resp.get("ok"):
+            print(f"Cleared caches: {summary} — total {_format_bytes(total)} freed")
+        else:
+            print(
+                f"Daemon not running; cleared local caches: {summary} "
+                f"— total {_format_bytes(total)} freed"
+            )
     elif args.command == "buffer-key":
         ipc_or_exit({"cmd": "buffer_key", "key": args.key})
     elif args.command == "flush":
