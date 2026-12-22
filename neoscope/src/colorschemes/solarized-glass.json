@@ -1,0 +1,9 @@
+{
+  "name": "solarized-glass",
+  "bg": "#CC002B36",
+  "surface": "#00000000",
+  "fg": "#93A1A1",
+  "muted": "#586E75",
+  "accent": "#268BD2",
+  "border": "#586E75"
+}

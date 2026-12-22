@@ -10,7 +10,7 @@ It runs as a lightweight Python + PyQt6/QML daemon with a UNIX socket IPC layer,
 - **Instant app launcher** indexing `.desktop` files across standard XDG application directories.
 - **Plugin system** for extra search sources (Google, Calculator, Converter, Color, Emoji, YouTube, Clipboard, Window) with manifests, per-plugin keybindings, search-bar icon hijack, and cache-clearing hooks. See [`docs/plugin.md`](docs/plugin.md).
 - **System colorscheme tracking** by default (`followSystem: true`), watching `~/.config/kdeglobals` for live Plasma theme changes.
-- **Built-in colorschemes** stored as editable JSON files (`tokyonight`, `catppuccin`, `gruvbox`, `nord`, `rosepine`, `hackerman`), cycled with `Ctrl+H` / `Ctrl+L`.
+- **Built-in colorschemes** stored as editable JSON files (`tokyonight`, `catppuccin`, `gruvbox`, `nord`, `rosepine`, `hackerman`, `solarized-glass`), cycled with `Ctrl+H` / `Ctrl+L`. Colors accept 8-digit `#AARRGGBB` hex, so themes can be translucent (`solarized-glass` is).
 - **CLI colorscheme, cache & IPC control** (`set-colorscheme`, `follow-system`, `reload`, `clear-cache`, `open`, `toggle`, `hide`, `buffer-key`, `flush`).
 - **Race-free keystroke buffering** while the overlay opens, with a configurable safety timeout (`bufferTimeoutMs`).
 - **Dotfiles-friendly** path resolution (automatically follows symlinks, with optional `NEO_SCOPE_DIR` override).

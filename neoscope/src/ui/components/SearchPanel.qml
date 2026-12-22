@@ -104,7 +104,7 @@ Rectangle {
             TextField {
                 id: queryInput
                 Layout.fillWidth: true
-                placeholderText: "Search apps…"
+                placeholderText: "Search…"
                 color: Theme.fgColor
                 placeholderTextColor: Theme.mutedColor
                 selectedTextColor: Theme.fgColor
