@@ -1,0 +1,10 @@
+{
+  "id": "calculator",
+  "name": "Calculator",
+  "version": "1.0.0",
+  "api": 1,
+  "enabled": true,
+  "description": "Inline calculator. Shows when the query is an arithmetic expression (operator/function present, e.g. 2+2, sqrt(16)) or explicitly prefixed with = or calc. Enter copies the result, Alt+Enter copies the expression and result.",
+  "icon": "calculator.svg",
+  "showWhen": "always"
+}

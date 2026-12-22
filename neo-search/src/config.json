@@ -6,6 +6,9 @@
   "plugins": {
     "google": {
       "enabled": true
+    },
+    "calculator": {
+      "enabled": true
     }
   }
 }

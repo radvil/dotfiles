@@ -222,9 +222,11 @@ Daemon-added fields (plugins must not set these):
    `maxResults`.
 2. Then plugin results, in plugin discovery order (directory name),
    each plugin's results in the order it returned them.
-3. `showWhen: "no_results"` plugins are skipped entirely when step 1
-   produced ≥1 result. With zero app matches they appear as the
-   only results — the Spotlight-style web fallback.
+3. `showWhen: "no_results"` plugins are skipped when any earlier
+   result already exists (app or an earlier plugin's, in discovery
+   order) — e.g. a matching Calculator result suppresses the Google
+   fallback for `2+2`. With nothing matched they appear as the only
+   results — the Spotlight-style web fallback.
 4. Empty query → no results at all (apps or plugins).
 
 ---
@@ -303,6 +305,35 @@ the Google result after app results.
 | anything else | unsupported → log a warning, open normally |
 
 ---
+
+### 9b. Calculator
+
+`src/plugins/calculator/` — also documents the recommended trigger
+pattern for “suggest only when relevant” plugins:
+
+| Query | Shows? | Why |
+|---|---|---|
+| `2+2`, `sqrt(16)`, `2^10`, `10%3`, `pi*2` | yes | Implicit trigger: valid arithmetic **and** an operator/function is present |
+| `=42`, `calc 3*3` | yes | Explicit trigger: `=` or `calc ` prefix (even a bare number) |
+| `42`, `hello`, `firefox` | no | No operator/function and no prefix — zero false positives |
+| `1/0`, `2+`, `os.system(1)` | no | Fails safe evaluation → silently no result |
+
+- `showWhen: "always"`: an explicit/valid math query signals intent
+  even if an app happens to substring-match, and in practice maths
+  queries rarely match app names, so it normally ends up sole/first.
+- Evaluation uses a whitelist AST walker (operators incl. `^` as
+  power, `sqrt/sin/…/log/ln/log10/abs/round/min/max`, constants
+  `pi/tau/e`; size/exponent/result guards) — never `eval()`.
+  `%` is modulo; `log` is natural log.
+- Activation copies to the clipboard (Wayland `wl-copy`, else
+  `xclip`/`xsel`): Enter copies just the result (`4`), Alt+Enter
+  copies expression + result (`sqrt(16) = 4`).
+- Icon: shipped `calculator.svg`, resolved like Google's.
+
+The general lesson for trigger design: implicit detection needs a
+*structural* signal (operator/function/syntax that normal queries
+don't have), plus an explicit escape-hatch prefix for edge cases —
+never trigger on plain words/numbers alone.
 
 ## 10. Testing a plugin
 

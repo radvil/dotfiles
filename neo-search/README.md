@@ -127,7 +127,10 @@ Search sources beyond apps plug in as directories under `src/plugins/<name>/`
 directory in or out and reload — no other changes needed. The bundled
 **Google Search** plugin (`src/plugins/google/`) is the reference example:
 when no app matches it offers a Google search (Enter = default browser,
-Alt+Enter = private window). Full specification: [`docs/plugin.md`](docs/plugin.md).
+Alt+Enter = private window). The **Calculator** plugin (`src/plugins/calculator/`)
+shows for arithmetic queries (`2+2`, `sqrt(16)`, or `=…`/`calc …`) and copies
+the result to the clipboard (Alt+Enter copies the full expression). Full
+specification: [`docs/plugin.md`](docs/plugin.md).
 
 ## CLI Commands
 
