@@ -1,0 +1,465 @@
+#!/usr/bin/env python3
+import argparse
+import configparser
+import glob
+import json
+import os
+import socket
+import sys
+import threading
+import time
+from pathlib import Path
+
+from PyQt6.QtCore import QObject, QTimer, QSize, QUrl, pyqtSignal, pyqtSlot
+from PyQt6.QtGui import QGuiApplication, QIcon, QImage
+from PyQt6.QtQml import QQmlApplicationEngine
+from PyQt6.QtQuick import QQuickImageProvider
+
+SCRIPT_PATH = Path(__file__).resolve()
+BASE_DIR = Path(os.environ.get("NEO_SEARCH_DIR", SCRIPT_PATH.parent))
+SCHEME_DIR = BASE_DIR / "colorschemes"
+CONFIG_PATH = BASE_DIR / "config.json"
+KDEGLOBALS_PATH = Path.home() / ".config/kdeglobals"
+RUNTIME_DIR = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
+SOCK_PATH = RUNTIME_DIR / "neo-search.sock"
+BUFFER_PATH = RUNTIME_DIR / "instant-search-buffer"
+
+DEFAULT_PALETTE = {
+    "name": "system",
+    "bg": "#1e1e2e",
+    "surface": "#2a2b3d",
+    "fg": "#cdd6f4",
+    "muted": "#7f849c",
+    "accent": "#89b4fa",
+    "border": "#45475a",
+}
+
+
+def load_colorschemes() -> dict[str, dict]:
+    schemes = {}
+    if not SCHEME_DIR.exists():
+        return schemes
+    for p in sorted(SCHEME_DIR.glob("*.json")):
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+            key = p.stem.lower()
+            data.setdefault("name", key)
+            schemes[key] = data
+        except Exception:
+            continue
+    return schemes
+
+
+def load_config() -> dict:
+    cfg = {
+        "followSystem": True,
+        "activeColorscheme": "tokyonight",
+        "bufferTimeoutMs": 2000,
+        "maxResults": 12,
+    }
+    if CONFIG_PATH.exists():
+        try:
+            cfg.update(json.loads(CONFIG_PATH.read_text(encoding="utf-8")))
+        except Exception:
+            pass
+    return cfg
+
+
+def save_config(cfg: dict) -> None:
+    BASE_DIR.mkdir(parents=True, exist_ok=True)
+    CONFIG_PATH.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+
+
+def read_kde_palette() -> dict:
+    pal = dict(DEFAULT_PALETTE)
+    if not KDEGLOBALS_PATH.exists():
+        return pal
+    cp = configparser.ConfigParser(interpolation=None)
+    try:
+        cp.read(KDEGLOBALS_PATH, encoding="utf-8")
+    except Exception:
+        return pal
+
+    def rgb_to_hex(val: str, fallback: str) -> str:
+        try:
+            r, g, b = [int(x.strip()) for x in val.split(",")[:3]]
+            return f"#{r:02x}{g:02x}{b:02x}"
+        except Exception:
+            return fallback
+
+    win_bg = cp.get("Colors:Window", "BackgroundNormal", fallback="")
+    win_fg = cp.get("Colors:Window", "ForegroundNormal", fallback="")
+    view_bg = cp.get("Colors:View", "BackgroundNormal", fallback=win_bg)
+    sel_bg = cp.get("Colors:Selection", "BackgroundNormal", fallback="")
+    inactive = cp.get("Colors:Window", "ForegroundInactive", fallback=win_fg)
+
+    pal.update({
+        "name": "system",
+        "bg": rgb_to_hex(win_bg, pal["bg"]),
+        "surface": rgb_to_hex(view_bg, pal["surface"]),
+        "fg": rgb_to_hex(win_fg, pal["fg"]),
+        "muted": rgb_to_hex(inactive, pal["muted"]),
+        "accent": rgb_to_hex(sel_bg, pal["accent"]),
+        "border": rgb_to_hex(sel_bg, pal["border"]),
+    })
+    return pal
+
+
+def load_desktop_apps() -> list[dict]:
+    dirs = [
+        Path("/usr/share/applications"),
+        Path("/usr/local/share/applications"),
+        Path.home() / ".local/share/applications",
+    ]
+    apps = {}
+    for d in dirs:
+        if not d.exists():
+            continue
+        for p in glob.glob(str(d / "**/*.desktop"), recursive=True):
+            cp = configparser.ConfigParser(interpolation=None)
+            try:
+                cp.read(p, encoding="utf-8")
+            except Exception:
+                continue
+            entry = cp["Desktop Entry"] if "Desktop Entry" in cp else None
+            if not entry:
+                continue
+            if entry.get("NoDisplay", "false").lower() == "true":
+                continue
+            if entry.get("Type", "Application") != "Application":
+                continue
+            name = entry.get("Name")
+            exec_cmd = entry.get("Exec", "")
+            if not name or not exec_cmd:
+                continue
+            cleaned = " ".join(tok for tok in exec_cmd.split() if not tok.startswith("%"))
+            apps[name] = {
+                "name": name,
+                "exec": cleaned,
+                "icon": entry.get("Icon", "application-x-executable"),
+            }
+    return sorted(apps.values(), key=lambda x: x["name"].lower())
+
+def send_ipc(payload: dict) -> dict:
+    if not SOCK_PATH.exists():
+        return {"ok": False, "error": "daemon not running"}
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+        s.settimeout(1.5)
+        s.connect(str(SOCK_PATH))
+        s.sendall((json.dumps(payload) + "\n").encode("utf-8"))
+        data = b""
+        while not data.endswith(b"\n"):
+            chunk = s.recv(4096)
+            if not chunk:
+                break
+            data += chunk
+    return json.loads(data.decode("utf-8") or "{}")
+
+class ThemeIconProvider(QQuickImageProvider):
+    def __init__(self):
+        super().__init__(QQuickImageProvider.ImageType.Image)
+    def requestImage(self, id: str, size: QSize = QSize(), requestedSize: QSize = QSize()):
+        icon_name = id.split("?", 1)[0]
+        target = requestedSize if (requestedSize and requestedSize.width() > 0 and requestedSize.height() > 0) else size
+        w = target.width() if (target and target.width() > 0) else 48
+        h = target.height() if (target and target.height() > 0) else 48
+        img = QImage(w, h, QImage.Format.Format_ARGB32)
+        img.fill(0)
+        if not icon_name:
+            return img, QSize(w, h)
+        if os.path.isabs(icon_name) and os.path.exists(icon_name):
+            icon = QIcon(icon_name)
+        else:
+            icon = QIcon.fromTheme(icon_name)
+        if icon.isNull():
+            return img, QSize(w, h)
+        pixmap = icon.pixmap(w, h)
+        if pixmap.isNull():
+            return img, QSize(w, h)
+        out = pixmap.toImage().convertToFormat(QImage.Format.Format_ARGB32)
+        return out, out.size()
+
+class Backend(QObject):
+    paletteChanged = pyqtSignal()
+    queryInjected = pyqtSignal(str, bool)  # text, submit
+    visibilityChanged = pyqtSignal(bool)
+
+    def __init__(self):
+        super().__init__()
+        self.config = load_config()
+        self.schemes = load_colorschemes()
+        self.apps = load_desktop_apps()
+        self._system_palette = read_kde_palette()
+        self._visible = False
+        self._buffer = ""
+        self._submit_pending = False
+        self._version = 0
+        self._stop = False
+
+        self._buf_timer = QTimer(self)
+        self._buf_timer.setSingleShot(True)
+        self._buf_timer.timeout.connect(self.flush_buffer)
+
+        threading.Thread(target=self._watch_kdeglobals, daemon=True).start()
+        threading.Thread(target=self._serve_ipc, daemon=True).start()
+
+    def _watch_kdeglobals(self):
+        last_mtime = KDEGLOBALS_PATH.stat().st_mtime if KDEGLOBALS_PATH.exists() else 0
+        while not self._stop:
+            time.sleep(0.8)
+            if not KDEGLOBALS_PATH.exists():
+                continue
+            mtime = KDEGLOBALS_PATH.stat().st_mtime
+            if mtime != last_mtime:
+                last_mtime = mtime
+                self._system_palette = read_kde_palette()
+                if self.config.get("followSystem", True):
+                    self.paletteChanged.emit()
+
+    def _serve_ipc(self):
+        RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
+        if SOCK_PATH.exists():
+            SOCK_PATH.unlink()
+        srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        srv.bind(str(SOCK_PATH))
+        srv.listen(16)
+        srv.settimeout(0.5)
+        while not self._stop:
+            try:
+                conn, _ = srv.accept()
+            except TimeoutError:
+                continue
+            except OSError:
+                break
+            with conn:
+                raw = conn.recv(8192).decode("utf-8", errors="replace").strip()
+                if not raw:
+                    continue
+                try:
+                    msg = json.loads(raw)
+                except Exception:
+                    msg = {}
+                resp = self._handle_ipc(msg)
+                conn.sendall((json.dumps(resp) + "\n").encode("utf-8"))
+
+    def _handle_ipc(self, msg: dict) -> dict:
+        cmd = msg.get("cmd")
+        if cmd == "reload_config":
+            self.config = load_config()
+            self.schemes = load_colorschemes()
+            self.paletteChanged.emit()
+            return {"ok": True}
+        if cmd == "open":
+            seed = msg.get("seed", "")
+            self._visible = True
+            self.visibilityChanged.emit(True)
+            if seed:
+                self.queryInjected.emit(seed, False)
+            return {"ok": True}
+        if cmd == "toggle":
+            if self._visible:
+                self._visible = False
+                self._buffer = ""
+                self._submit_pending = False
+                self.visibilityChanged.emit(False)
+            else:
+                seed = msg.get("seed", "")
+                self._visible = True
+                self.visibilityChanged.emit(True)
+                if seed:
+                    self.queryInjected.emit(seed, False)
+            return { "ok": True, "visible": self._visible }
+        if cmd == "hide":
+            self._visible = False
+            self._buffer = ""
+            self._submit_pending = False
+            self.visibilityChanged.emit(False)
+            return {"ok": True}
+        if cmd == "buffer_key":
+            key = msg.get("key", "")
+            if not self._visible:
+                self._visible = True
+                self.visibilityChanged.emit(True)
+            self._apply_buffered_key(key)
+            timeout_ms = int(self.config.get("bufferTimeoutMs", 2000))
+            QTimer.singleShot(0, lambda t=timeout_ms: self._buf_timer.start(t))
+            return {"ok": True, "version": self._version, "buffer": self._buffer}
+        if cmd == "flush":
+            QTimer.singleShot(0, self.flush_buffer)
+            return {"ok": True, "version": self._version}
+        return {"ok": False, "error": "unknown cmd"}
+
+    def _apply_buffered_key(self, key: str):
+        if key == "Escape":
+            self._buffer = ""
+            self._submit_pending = False
+            self._visible = False
+            self.visibilityChanged.emit(False)
+            return
+        if key == "Backspace":
+            self._buffer = self._buffer[:-1]
+            self._version += 1
+        elif key == "Return":
+            self._submit_pending = True
+            self._version += 1
+        elif len(key) == 1 and (key.isalnum() or key in " -."):
+            self._buffer += key
+            self._version += 1
+        BUFFER_PATH.write_text(self._buffer, encoding="utf-8")
+
+    @pyqtSlot()
+    def flush_buffer(self):
+        self._buf_timer.stop()
+        text = self._buffer
+        submit = self._submit_pending
+        self._buffer = ""
+        self._submit_pending = False
+        if text or submit:
+            self.queryInjected.emit(text, submit)
+
+    @pyqtSlot()
+    def notifyHidden(self):
+        self._visible = False
+        self._buffer = ""
+        self._submit_pending = False
+
+    @pyqtSlot(result="QVariantMap")
+    def currentPalette(self):
+        if self.config.get("followSystem", True):
+            return self._system_palette
+        name = self.config.get("activeColorscheme", "tokyonight").lower()
+        return self.schemes.get(name, self._system_palette)
+
+    @pyqtSlot(result=bool)
+    def followSystem(self):
+        return bool(self.config.get("followSystem", True))
+
+    @pyqtSlot(bool)
+    def setFollowSystem(self, enabled: bool):
+        self.config["followSystem"] = bool(enabled)
+        save_config(self.config)
+        self.paletteChanged.emit()
+
+    @pyqtSlot(result=str)
+    def activeColorscheme(self):
+        return self.config.get("activeColorscheme", "tokyonight")
+
+    @pyqtSlot(result="QStringList")
+    def colorschemeNames(self):
+        return list(self.schemes.keys())
+
+    @pyqtSlot(int)
+    def cycleColorscheme(self, delta: int):
+        names = self.colorschemeNames()
+        if not names:
+            return
+        cur = self.activeColorscheme().lower()
+        idx = names.index(cur) if cur in names else 0
+        self.config["followSystem"] = False
+        self.config["activeColorscheme"] = names[(idx + delta) % len(names)]
+        save_config(self.config)
+        self.paletteChanged.emit()
+
+    @pyqtSlot(str, result="QVariantList")
+    def search(self, query: str):
+        q = query.strip().lower()
+        if not q:
+            return []
+        limit = int(self.config.get("maxResults", 10))
+        scored = []
+        for app in self.apps:
+            nl = app["name"].lower()
+            exec_l = app["exec"].lower()
+            if nl.startswith(q):
+                scored.append((0, app))
+            elif q in nl:
+                scored.append((1, app))
+            elif q in exec_l:
+                scored.append((2, app))
+        scored.sort(key=lambda x: (x[0], x[1]["name"].lower()))
+        return [x[1] for x in scored[:limit]]
+
+    @pyqtSlot(str)
+    def launch(self, cmd: str):
+        if cmd:
+            os.popen(f"nohup {cmd} >/dev/null 2>&1 &")
+        self._visible = False
+        self.visibilityChanged.emit(False)
+
+
+def run_daemon():
+    app = QGuiApplication(sys.argv)
+    backend = Backend()
+    engine = QQmlApplicationEngine()
+    engine.addImageProvider("theme", ThemeIconProvider())
+    engine.rootContext().setContextProperty("backend", backend)
+    engine.load(QUrl.fromLocalFile(str(BASE_DIR / "ui/Main.qml")))
+    if not engine.rootObjects():
+        sys.exit(1)
+    sys.exit(app.exec())
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="neo-search")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    sub.add_parser("daemon")
+
+    p_open = sub.add_parser("open")
+    p_open.add_argument("seed", nargs="?", default="")
+
+    p_toggle = sub.add_parser("toggle")
+    p_toggle.add_argument("seed", nargs="?", default="")
+
+    sub.add_parser("hide")
+    sub.add_parser("flush")
+    sub.add_parser("list-colorschemes")
+
+    p_buf = sub.add_parser("buffer-key")
+    p_buf.add_argument("key")
+
+    p_cs = sub.add_parser("set-colorscheme")
+    p_cs.add_argument("name")
+
+    p_fs = sub.add_parser("follow-system")
+    p_fs.add_argument("state", choices=["on", "off"])
+
+    args = parser.parse_args()
+
+    if args.command == "daemon":
+        run_daemon()
+    elif args.command == "list-colorschemes":
+        for name in load_colorschemes():
+            print(name)
+    elif args.command == "toggle":
+        send_ipc({"cmd": "toggle", "seed": args.seed})
+    elif args.command == "set-colorscheme":
+        name = args.name.lower()
+        schemes = load_colorschemes()
+        if name not in schemes:
+            print(f"Unknown colorscheme '{name}'. Available: {', '.join(schemes)}", file=sys.stderr)
+            sys.exit(1)
+        cfg = load_config()
+        cfg["followSystem"] = False
+        cfg["activeColorscheme"] = name
+        save_config(cfg)
+        send_ipc({"cmd": "reload_config"})
+        print(f"Colorscheme set to {name} (followSystem=false)")
+    elif args.command == "follow-system":
+        cfg = load_config()
+        cfg["followSystem"] = args.state == "on"
+        save_config(cfg)
+        send_ipc({"cmd": "reload_config"})
+        print(f"followSystem={cfg['followSystem']}")
+    elif args.command == "open":
+        send_ipc({"cmd": "open", "seed": args.seed})
+    elif args.command == "hide":
+        send_ipc({"cmd": "hide"})
+    elif args.command == "buffer-key":
+        send_ipc({"cmd": "buffer_key", "key": args.key})
+    elif args.command == "flush":
+        send_ipc({"cmd": "flush"})
+
+
+if __name__ == "__main__":
+    main()

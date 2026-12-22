@@ -1,0 +1,320 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+
+Window {
+    id: root
+    readonly property int screenH: (root.screen && root.screen.height > 0) ? root.screen.height : 1080
+    readonly property int searchAnchorY: Math.max(80, Math.round(screenH * 0.25))
+
+    // Equal block & inline padding around the search pill
+    readonly property int panelPad: 24
+    readonly property int searchHeight: 88
+    readonly property int searchRadius: Math.round((searchHeight + panelPad * 2) / 2)
+
+    readonly property int rowHeight: 92
+    readonly property int rowSpacing: 8
+    readonly property int maxVisibleRows: 6
+
+    readonly property int maxListHeight: maxVisibleRows * rowHeight + (maxVisibleRows - 1) * rowSpacing + 16
+    readonly property int visibleRowCount: Math.min(results.length, maxVisibleRows)
+    readonly property int activeListHeight: results.length === 0
+        ? 0
+        : Math.min(maxListHeight, visibleRowCount * rowHeight + Math.max(0, visibleRowCount - 1) * rowSpacing + 16)
+
+    width: 1080
+    height: searchAnchorY + searchHeight + panelPad * 2 + maxListHeight + 24
+    visible: false
+    flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool
+    color: "transparent"
+
+    property var pal: backend.currentPalette()
+    property var results: []
+    property int selectedIndex: 0
+
+    // Palette roles
+    readonly property color panelBg: pal.bg
+    readonly property color fieldBg: pal.surface
+    readonly property color fgColor: pal.fg
+    readonly property color mutedColor: pal.muted
+    readonly property color accentColor: pal.accent
+    readonly property color borderColor: Qt.rgba(pal.border.r, pal.border.g, pal.border.b, 0.45)
+
+    // Detect dark vs light from panel background luminance
+    readonly property real bgLuminance: 0.2126 * panelBg.r + 0.7152 * panelBg.g + 0.0722 * panelBg.b
+    readonly property bool isDarkTheme: bgLuminance < 0.5
+
+    // Active/hovered item: lighter on dark themes, darker on light themes
+    readonly property color itemActiveBg: isDarkTheme
+        ? Qt.tint(panelBg, Qt.rgba(1, 1, 1, 0.13))
+        : Qt.tint(panelBg, Qt.rgba(0, 0, 0, 0.09))
+
+    readonly property color itemHoverBg: isDarkTheme
+        ? Qt.tint(panelBg, Qt.rgba(1, 1, 1, 0.07))
+        : Qt.tint(panelBg, Qt.rgba(0, 0, 0, 0.045))
+
+    function refreshTheme() {
+        root.pal = backend.currentPalette()
+    }
+
+    function resetToEmpty() {
+        queryInput.text = ""
+        root.results = []
+        root.selectedIndex = 0
+    }
+
+    Connections {
+        target: backend
+        function onPaletteChanged() {
+            root.refreshTheme()
+        }
+        function onVisibilityChanged(vis) {
+            root.visible = vis
+            if (vis) {
+                root.refreshTheme()
+                root.resetToEmpty()
+                queryInput.forceActiveFocus()
+            } else {
+                hideDebounce.stop()
+            }
+        }
+        function onQueryInjected(text, submit) {
+            queryInput.text = text
+            queryInput.cursorPosition = text.length
+            root.results = backend.search(text)
+            root.selectedIndex = 0
+            if (submit && root.results.length > 0) {
+                backend.launch(root.results[0].exec)
+            }
+        }
+    }
+
+    Timer {
+        id: hideDebounce
+        interval: 100
+        repeat: false
+        onTriggered: {
+            if (!root.active && root.visible) {
+                root.visible = false
+                backend.notifyHidden()
+            }
+        }
+    }
+
+    onActiveChanged: {
+        if (!active && visible) {
+            hideDebounce.restart()
+        } else {
+            hideDebounce.stop()
+        }
+    }
+
+    // Search card/panel behind the full-pill search bar (equal block & inline padding)
+    Rectangle {
+        id: searchPanel
+        x: 0
+        y: root.searchAnchorY
+        width: parent.width
+        height: root.searchHeight + root.panelPad * 2
+        radius: root.searchRadius
+        color: root.panelBg
+        border.color: root.borderColor
+        border.width: 2
+
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: root.panelPad
+            radius: Math.round(height / 2)
+            color: root.fieldBg
+            border.color: queryInput.activeFocus ? root.accentColor : root.borderColor
+            border.width: queryInput.activeFocus ? 3 : 2
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 32
+                anchors.rightMargin: 24
+                spacing: 20
+
+                Text {
+                    text: "⌕"
+                    color: queryInput.activeFocus ? root.accentColor : root.mutedColor
+                    font.pixelSize: 36
+                }
+
+                TextField {
+                    id: queryInput
+                    Layout.fillWidth: true
+                    placeholderText: "Search apps…"
+                    color: root.fgColor
+                    placeholderTextColor: root.mutedColor
+                    selectedTextColor: root.fgColor
+                    selectionColor: root.itemActiveBg
+                    font.pixelSize: 30
+                    background: Item {}
+
+                    onTextChanged: {
+                        root.results = backend.search(text)
+                        root.selectedIndex = 0
+                    }
+
+                    Keys.onPressed: (event) => {
+                        const ctrl = (event.modifiers & Qt.ControlModifier) !== 0
+
+                        if (event.key === Qt.Key_Escape || (ctrl && event.key === Qt.Key_BracketLeft)) {
+                            hideDebounce.stop()
+                            root.visible = false
+                            backend.notifyHidden()
+                            event.accepted = true
+                        } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                            if (root.results.length > 0)
+                                backend.launch(root.results[root.selectedIndex].exec)
+                            event.accepted = true
+                        } else if (event.key === Qt.Key_Down || (ctrl && event.key === Qt.Key_N)) {
+                            if (root.results.length > 0)
+                                root.selectedIndex = (root.selectedIndex + 1) % root.results.length
+                            event.accepted = true
+                        } else if (event.key === Qt.Key_Up || (ctrl && event.key === Qt.Key_P)) {
+                            if (root.results.length > 0)
+                                root.selectedIndex = (root.selectedIndex - 1 + root.results.length) % root.results.length
+                            event.accepted = true
+                        } else if (event.key === Qt.Key_Left) {
+                            backend.cycleColorscheme(-1)
+                            event.accepted = true
+                        } else if (event.key === Qt.Key_Right) {
+                            backend.cycleColorscheme(1)
+                            event.accepted = true
+                        }
+                    }
+                }
+
+                Rectangle {
+                    visible: queryInput.text.length > 0
+                    width: 48
+                    height: 48
+                    radius: 24
+                    color: clearArea.containsMouse ? root.itemHoverBg : "transparent"
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "×"
+                        color: root.mutedColor
+                        font.pixelSize: 28
+                    }
+
+                    MouseArea {
+                        id: clearArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onClicked: {
+                            root.resetToEmpty()
+                            queryInput.forceActiveFocus()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Results panel drops strictly below the pinned search card (no borders)
+    Rectangle {
+        id: resultsPanel
+        visible: root.results.length > 0
+        x: 0
+        y: searchPanel.y + searchPanel.height + 16
+        width: parent.width
+        height: root.activeListHeight
+        radius: 32
+        color: root.panelBg
+
+        ListView {
+            id: resultsList
+            anchors.fill: parent
+            anchors.margins: 8
+            clip: true
+            spacing: root.rowSpacing
+            model: root.results
+            currentIndex: root.selectedIndex
+            highlightMoveDuration: 100
+
+            delegate: Rectangle {
+                readonly property bool isSelected: index === root.selectedIndex
+                width: ListView.view.width
+                height: root.rowHeight
+                radius: 26
+                color: isSelected
+                    ? root.itemActiveBg
+                    : (rowMouse.containsMouse ? root.itemHoverBg : root.panelBg)
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 24
+                    anchors.rightMargin: 28
+                    spacing: 24
+
+                    Rectangle {
+                        width: 64
+                        height: 64
+                        radius: 18
+                        color: root.panelBg
+
+                        Image {
+                            id: appIcon
+                            anchors.centerIn: parent
+                            width: 44
+                            height: 44
+                            source: "image://theme/" + encodeURIComponent(modelData.icon || "")
+                            cache: true
+                            asynchronous: false
+                        }
+
+                        Text {
+                            anchors.centerIn: parent
+                            visible: appIcon.status !== Image.Ready
+                            text: (modelData.name || "?").slice(0, 1).toUpperCase()
+                            color: root.accentColor
+                            font.pixelSize: 26
+                            font.bold: true
+                        }
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 2
+
+                        Text {
+                            text: modelData.name
+                            color: root.fgColor
+                            font.pixelSize: 28
+                            font.weight: isSelected ? Font.DemiBold : Font.Medium
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                        }
+
+                        Text {
+                            text: modelData.exec
+                            color: root.mutedColor
+                            font.pixelSize: 22
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                        }
+                    }
+
+                    Text {
+                        visible: isSelected
+                        text: "↵"
+                        color: root.accentColor
+                        font.pixelSize: 28
+                    }
+                }
+
+                MouseArea {
+                    id: rowMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    onEntered: root.selectedIndex = index
+                    onClicked: backend.launch(modelData.exec)
+                }
+            }
+        }
+    }
+}

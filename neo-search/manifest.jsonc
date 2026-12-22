@@ -1,0 +1,40 @@
+{
+  "name": "neo-search",
+  "description": "Neo search to replace krunner",
+  "builds": {
+    "*": [
+      "sudo dnf install python3-pyqt6",
+      "systemctl --user stop plasma-krunner.service || true",
+      "systemctl --user mask plasma-krunner.service || true",
+      "chmod +x $DOTFILES/neo-search/src/neo-search",
+      "mkdir -p '$HOME/.config/systemd/user'",
+      "systemctl --user daemon-reload",
+      "systemctl --user enable --now neo-search.service || true"
+    ]
+  },
+  "configs": [
+    {
+      "from": "./src/neo-search",
+      "to": "~/.local/bin/neo-search",
+      "method": "symlink",
+      "force": true,
+      "tags": ["*"]
+    },
+    {
+      "from": "./src/neo-search.service",
+      "to": "~/.config/systemd/user/neo-search.service",
+      "method": "copy",
+      "force": true,
+      "tags": ["*"]
+    }
+ ],
+  "cleanup": [
+    "systemctl --user unmask plasma-krunner.service",
+    "systemctl --user start plasma-krunner.service",
+    "systemctl --user disable --now neo-search.service || true",
+    "systemctl --user daemon-reload",
+    "rm -rf ~/.config/systemd/user/neo-search.service",
+    "rm -rf ~/.local/bin/neo-search"
+  ]
+}
+
