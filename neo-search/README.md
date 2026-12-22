@@ -1,6 +1,6 @@
 # neo-search
 
-An **Omarchy-inspired instant search launcher** for **KDE Plasma 6** (Nobara / Fedora).  
+An **Omarchy-inspired instant search launcher** for **KDE Plasma 6** (Nobara / Fedora, with manifests also covering Arch / CachyOS).  
 It runs as a lightweight Python + PyQt6/QML daemon with a UNIX socket IPC layer, live KDE `kdeglobals` color-scheme syncing, built-in JSON colorschemes, and a buffered keystroke flow inspired by `omarchy-instant-search`.
 
 ---
@@ -8,28 +8,44 @@ It runs as a lightweight Python + PyQt6/QML daemon with a UNIX socket IPC layer,
 ## Features
 
 - **Instant app launcher** indexing `.desktop` files across standard XDG application directories.
+- **Plugin system** for extra search sources (Google, Calculator, Converter, Color, Emoji, YouTube, Clipboard, Window) with manifests, per-plugin keybindings, search-bar icon hijack, and cache-clearing hooks. See [`docs/plugin.md`](docs/plugin.md).
 - **System colorscheme tracking** by default (`followSystem: true`), watching `~/.config/kdeglobals` for live Plasma theme changes.
-- **Built-in colorschemes** stored as editable JSON files (`tokyonight`, `catppuccin`, `gruvbox`, `nord`, `rosepine`, `hackerman`).
-- **CLI colorscheme & IPC control** (`set-colorscheme`, `follow-system`, `open`, `hide`, `buffer-key`, `flush`).
+- **Built-in colorschemes** stored as editable JSON files (`tokyonight`, `catppuccin`, `gruvbox`, `nord`, `rosepine`, `hackerman`), cycled with `Ctrl+H` / `Ctrl+L`.
+- **CLI colorscheme, cache & IPC control** (`set-colorscheme`, `follow-system`, `reload`, `clear-cache`, `open`, `toggle`, `hide`, `buffer-key`, `flush`).
 - **Race-free keystroke buffering** while the overlay opens, with a configurable safety timeout (`bufferTimeoutMs`).
 - **Dotfiles-friendly** path resolution (automatically follows symlinks, with optional `NEO_SEARCH_DIR` override).
 
 ---
 
-## Dependencies (Nobara / Fedora)
+## Dependencies
 
-Install the system PyQt6 bindings matching Fedora/Nobara's Qt6/Plasma 6 stack:
+### Required
 
-```bash
-sudo dnf install python3-pyqt6        # Nobara / Fedora
-sudo pacman -S python-pyqt6           # Arch / CachyOS
-```
+| Dependency | Why | Install |
+| --- | --- | --- |
+| Python 3.10+ | runtime | distro package |
+| PyQt6 + Qt6 QML runtime | daemon/overlay (`QQmlApplicationEngine`) | `sudo dnf install python3-pyqt6` (Nobara/Fedora) · `sudo pacman -S python-pyqt6` (Arch/CachyOS) |
+| systemd user session | `neo-search.service` unit | present by default |
+
+On distros that split QML modules out, install the Qt6 declarative module too
+(Fedora: `qt6-qtdeclarative`, Arch: `qt6-declarative`) if the daemon fails to
+load `Main.qml`.
+
+### Recommended
+
+- **KDE Plasma 6** — the target desktop: live palette sync from
+  `~/.config/kdeglobals` (falls back to defaults elsewhere).
 
 Verify the import:
 
 ```bash
 python3 -c "from PyQt6.QtCore import QObject; print('PyQt6 OK')"
 ```
+
+**Plugin dependencies** (clipboard tools, `cliphist`, KWin/`busctl`,
+default browser, network for currency rates) are documented per plugin in
+[`docs/plugin.md` §9](docs/plugin.md) — each plugin stays dormant instead of
+breaking the daemon when its dependency is missing.
 
 ---
 
@@ -39,23 +55,31 @@ Everything lives in this dotfiles component (`neo-search/`):
 
 ```text
 neo-search/src/
-├── neo-search                  # Executable CLI + daemon + IPC controller
+├── neo-search                  # Entry index: wires sys.path, calls backend.cli
+├── backend/                    # All daemon/CLI logic (see below)
+│   ├── paths.py                #   BASE_DIR, config/plugin/ui dirs, socket paths
+│   ├── config.py               #   config.json load/save, colorschemes
+│   ├── palette.py              #   kdeglobals -> palette
+│   ├── apps.py                 #   .desktop application index
+│   ├── plugins.py              #   plugin discovery/validation/normalisation
+│   ├── ipc.py                  #   UNIX-socket IPC client
+│   ├── daemon.py               #   Qt/QML daemon (Backend, icon provider)
+│   └── cli.py                  #   argparse entry point
 ├── config.json                 # Main configuration
-├── colorschemes/
-│   ├── tokyonight.json
-│   ├── catppuccin.json
-│   ├── gruvbox.json
-│   ├── nord.json
-│   ├── rosepine.json
-│   └── hackerman.json
-└── ui/
-    └── Main.qml                # Frameless QML overlay
+├── colorschemes/               # tokyonight, catppuccin, gruvbox, nord, ...
+├── plugins/                    # One directory per plugin (manifest + plugin.py)
+├── ui/
+│   ├── Main.qml                # Frameless overlay window/state/geometry
+│   └── components/             # Theme, SearchPanel, ResultsPanel, ResultRow
+└── neo-search.service          # systemd --user unit (copied on install)
 ```
 
 Runtime files are kept out of your dotfiles directory under `$XDG_RUNTIME_DIR`:
 
-- Socket: `$XDG_RUNTIME_DIR/neo-search.sock` *(or your renamed socket path in `neo-search`)*
+- Socket: `$XDG_RUNTIME_DIR/neo-search.sock`
 - Buffer file: `$XDG_RUNTIME_DIR/instant-search-buffer`
+- Color swatch cache: `$XDG_RUNTIME_DIR/neo-search-color-swatches/` (cleared by `neo-search clear-cache`)
+- Currency rates are memory-only (fetched in the background, never written to disk)
 
 ---
 
@@ -69,14 +93,19 @@ Runtime files are kept out of your dotfiles directory under `$XDG_RUNTIME_DIR`:
    ln -sf "$DOTFILES/src/neo-search" ~/.local/bin/neo-search
    ```
 
-2. `neo-search` resolves its base directory automatically using:
+2. Paths resolve automatically (`backend/paths.py`): the entry index puts
+   its own directory on `sys.path` so the `backend` package imports even
+   through the symlink, and the data root is:
 
    ```python
-   SCRIPT_PATH = Path(__file__).resolve()
-   BASE_DIR = Path(os.environ.get("NEO_SEARCH_DIR", SCRIPT_PATH.parent))
+   CODE_DIR = Path(__file__).resolve().parent.parent   # .../neo-search/src
+   BASE_DIR = Path(os.environ.get("NEO_SEARCH_DIR", CODE_DIR))
    ```
 
-   You **do not** need to set `NEO_SEARCH_DIR`. It only acts as an optional override if you ever want to load `config.json` and `colorschemes/` from a different folder.
+   You **do not** need to set `NEO_SEARCH_DIR`. It only overrides the
+   *data* root (`config.json`, `colorschemes/`, `plugins/`, `ui/`) if you
+   want those loaded from a different folder; code always comes from
+   next to the entry file.
 
 ---
 
@@ -90,7 +119,11 @@ Runtime files are kept out of your dotfiles directory under `$XDG_RUNTIME_DIR`:
   "activeColorscheme": "tokyonight",
   "bufferTimeoutMs": 2000,
   "maxResults": 12,
-  "searchPosition": "center"
+  "searchPosition": "center",
+  "plugins": {
+    "google": { "enabled": true },
+    "converter": { "enabled": true }
+  }
 }
 ```
 
@@ -101,6 +134,9 @@ Runtime files are kept out of your dotfiles directory under `$XDG_RUNTIME_DIR`:
 | `bufferTimeoutMs` | integer | `2000` | Safety timeout (ms) before buffered keystrokes are automatically flushed. |
 | `maxResults` | integer | `12` | Maximum number of app results shown in the launcher list. |
 | `searchPosition` | string | `"center"` | Search-bar anchor: `"top"`, `"center"`, or `"bottom"`. The window geometry is fixed (full-height, pinned), so the bar never moves while searching. Results grow downward from the bar, except at `"bottom"` (and when they'd overflow at `"center"` on short screens) where they grow upward above it. Apply changes with `neo-search reload`. |
+| `plugins` | object | `{}` | Per-plugin overrides, e.g. `{"google": {"enabled": false}}`. `enabled` here wins over the plugin manifest's shipped default. Apply with `neo-search reload`. |
+
+Invalid values are coerced to safe defaults on load (bad JSON is logged and ignored, unknown `searchPosition` becomes `"center"`, a non-object `plugins` becomes `{}`).
 
 ### Colorschemes (`colorschemes/*.json`)
 
@@ -141,10 +177,11 @@ converts hex/rgb/hsl/hsv with alpha (`#ff003380`, `rgba(255,0,51,0.5)`)
 and shows the color itself as a swatch in the search bar. The **Emoji**
 picker (`src/plugins/emoji/`) triggers on `emoji <name>` or `:shortcode:`
 and copies the emoji (Alt+Enter copies the shortcode). The **Clipboard**
-plugin (`src/plugins/clipboard/`) searches cliphist history via `clip <words>`
-(optional dependency: needs `cliphist` running; dormant without it). The
+plugin (`src/plugins/clipboard/`) searches cliphist history via `clip <words>`.
+The
 **Window** switcher (`src/plugins/window/`) focuses open windows on KDE via
-`win <words>` (KWin's WindowsRunner over D-Bus). Full specification: [`docs/plugin.md`](docs/plugin.md).
+`win <words>` (KWin's WindowsRunner over D-Bus). Full specification and
+per-plugin dependencies: [`docs/plugin.md`](docs/plugin.md).
 
 ## CLI Commands
 
@@ -180,6 +217,10 @@ neo-search open "fire"
 neo-search buffer-key f
 neo-search buffer-key i
 neo-search flush
+
+# Apply config/plugin edits, or clear plugin caches (with size summary)
+neo-search reload
+neo-search clear-cache
 ```
 
 ---
@@ -188,11 +229,15 @@ neo-search flush
 
 When the `neo-search` window is open:
 
-- **`↑` / `↓`** — Move selection up/down
+- **`↑` / `↓`** (or `Ctrl+P` / `Ctrl+N`) — Move selection up/down
+- **`Enter`** — Activate the selected result (launch the app, or run the plugin's primary action, e.g. copy the calculator result)
+- **`Alt+Enter`** — Secondary action (e.g. Google/YouTube private window, copy the full expression)
 - **`Ctrl+H` / `Ctrl+L`** — Cycle built-in colorschemes (automatically turns `followSystem` off)
-- **`Enter`** — Launch the selected application
-- **`Esc`** — Close the overlay
-- **System / Theme button** — Click to toggle between `followSystem` and the active built-in colorscheme
+- **`Ctrl+[`** / **`Esc`** — Close the overlay
+- **`Ctrl+D`** — Plugin-defined keybinding, e.g. delete the selected clipboard entry (only active on results from plugins that declare it)
+- **Mouse** — Hovering selects a row; clicking activates it
+
+The leading search-bar icon mirrors the selected result: a plugin's own icon (e.g. the Google logo, a live color swatch, the emoji face) replaces the default `⌕` glyph while one of its results is selected.
 
 ---
 
@@ -253,4 +298,8 @@ systemctl --user restart neo-search.service
 - **`neo-search open` shows nothing**  
   Run `neo-search daemon` in the foreground (without `&`) to check for QML warnings or path errors, and verify the socket exists under `$XDG_RUNTIME_DIR`.
 - **Renaming mismatches**  
-  If you renamed files, sockets, or folders, double-check `SOCK_PATH`, `BUFFER_PATH`, and `engine.load(BASE_DIR / "ui/Main.qml")` inside `neo-search`.
+  If you renamed files, sockets, or folders, double-check `SOCK_PATH` / `BUFFER_PATH` / `BASE_DIR` in `backend/paths.py` and the QML load path in `backend/daemon.py` (`run_daemon`).
+- **A plugin shows nothing**  
+  Check `journalctl --user -u neo-search.service` for `Skipping plugin …`; see [`docs/plugin.md` §11](docs/plugin.md#11-troubleshooting) for per-plugin triggers and common causes.
+- **`Mb` vs `MB`**  
+  Data units are case-sensitive by design: `MB` = megabyte, `Mb` = megabit (8×).

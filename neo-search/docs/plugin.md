@@ -38,22 +38,23 @@ the reference plugin (Google Search).
 ## 2. Architecture
 
 ```
-~/.local/bin/neo-search ──symlink──▶ src/neo-search        (daemon + CLI)
+~/.local/bin/neo-search ──symlink──▶ src/neo-search   (thin index: sys.path + cli.main)
                                         │
+                              src/backend/ (package)
               ┌─────────────────────────┼──────────────────────────┐
-              │ load_plugins(cfg)       │ _load_desktop_apps()     │ builtin
+              │ plugins.load_plugins()  │ apps.load_desktop_apps() │
               ▼                         ▼                          ▼
-        src/plugins/*/            /usr/share/applications   QML overlay
-        plugin.json+plugin.py     ~/.local/share/...        (ui/Main.qml)
+        src/plugins/*/            /usr/share/applications   ui/Main.qml
+        plugin.json+plugin.py     ~/.local/share/...        ui/components/
               │                         │                          ▲
               └──────────┬──────────────┘                          │
                          ▼                                         │
               Backend.search(query) ──▶ unified result list ───────┘
                          │            (apps first, plugins after)
-              Backend.launchResult(result, secondary)
-                    │                       │
-              kind == "app"            kind == "plugin"
-                    │                       │
+              Backend.launchResult(result, secondary)   Backend.keybindingAction()
+                    │                       │                    │
+              kind == "app"            kind == "plugin"     plugin.handle_action()
+                    │                       │             (synchronous, overlay stays)
               Popen(exec argv)       plugin.activate(payload, ctx, secondary)
                                             │ (daemon thread)
                                     e.g. Google: Popen([browser, url])
@@ -62,9 +63,8 @@ the reference plugin (Google Search).
 Key points:
 
 - Discovery/validation/normalization live **outside** the Qt classes
-  (`load_plugins()`, `_normalize_plugin_result()` at module level), so
-  they are testable (and usable) without PyQt6 — consistent with the
-  lazy-Qt CLI design.
+  (`backend/plugins.py`), so they are testable (and usable) without
+  PyQt6 — consistent with the lazy-Qt CLI design.
 - `Backend.search()` merges; `Backend.launchResult(result, secondary)`
   is the single activation entry point used by Enter, Alt+Enter,
   mouse click, and the buffered-keystroke `Return` submit path.
@@ -87,10 +87,10 @@ src/plugins/
     plugin.py
 ```
 
-Plug in: create the directory → `neo-search set-colorscheme <x>` (or
-any `reload_config` IPC) or restart the daemon → plugin is live.
-Plug out: delete the directory → reload → plugin is gone. No other
-file needs editing.
+Plug in: create the directory → `neo-search reload` (or restart the
+daemon) → plugin is live. Plug out: delete the directory → reload →
+plugin is gone. No other file needs editing. Enable/disable without
+deleting: `"enabled": false` in the plugin's config section (see §4).
 
 ---
 
@@ -168,10 +168,13 @@ are skipped at load time.
 
 ### `search(query, ctx) -> list[dict]`
 
-Called on every keystroke (query already lower-cased/stripped by the
-daemon for matching; plugins receive the same `q`).
+Called on every keystroke.
 
-- `query: str` — the current query text.
+- `query: str` — the current query text, `strip()`ped but with its
+  **original case preserved**. App matching lower-cases internally;
+  plugins get the raw casing because it matters for some inputs
+  (data units: `MB` megabyte vs `Mb` megabit). Lower-case yourself
+  when matching case-insensitively.
 - `ctx: dict` — `{"query": str, "options": dict, "config": dict}`
   (`config` = this plugin's `config.json` section, `{}` if absent).
 - Returns a list of result dicts (schema in §6). Return `[]` for no
@@ -205,7 +208,7 @@ re-queried with the selection index preserved (clamped). Return
 `False` to fall through to normal key handling. Invalidate any
 list caches you own inside the hook so the refresh sees fresh data.
 
-### `clear_cache() -> None` (optional)
+### `clear_cache() -> int | None` (optional)
 
 Called by `neo-search clear-cache` (daemon IPC `clear_cache`) for
 every loaded plugin defining it. Use it to drop caches you own:
@@ -362,7 +365,42 @@ Semantics:
 
 ---
 
-## 9. Reference plugin: Google Search
+## 9. Bundled plugins
+
+Every plugin shipped in `src/plugins/` is documented below; the Google
+one is the reference example to copy.
+
+| Plugin | Trigger | Section |
+|---|---|---|
+| Google Search | fallback (no results) | §9 |
+| Calculator | arithmetic / `=` / `calc` | [§9b](#9b-calculator) |
+| Converter | `<n> <unit>`, currency codes | [§9c](#9c-converter) |
+| YouTube | `yt ` / `youtube ` | [§9d](#9d-youtube-search) |
+| Color | `#hex`, `rgb()`, `hsl()`, names | [§9e](#9e-color-converter) |
+| Emoji | `emoji <words>`, `:code` | [§9f](#9f-emoji-picker) |
+| Clipboard | `clip` / `cp` (cliphist) | [§9g](#9g-clipboard-history-cliphist) |
+| Window | `win` / `w/` (KWin) | [§9h](#9h-window-switcher-kwin) |
+
+### Plugin dependencies
+
+Core dependencies (Python, PyQt6/Qt6 QML, systemd) live in the
+component [README](../README.md#dependencies). Plugins add their own,
+optional ones and stay **dormant** (no results, one warning at most)
+when one is missing — a plugin dependency never breaks the daemon:
+
+| Plugin | Extra dependency | Without it |
+|---|---|---|
+| Google, YouTube | default browser; `xdg-utils` (`xdg-open`/`xdg-settings`) | falls back to `xdg-open`; Alt+Enter (private) needs a recognisable browser |
+| Calculator, Converter, Color, Emoji, Clipboard, Window | a clipboard tool for copy actions: `wl-clipboard` (Wayland) or `xclip`/`xsel` (X11) | results still show; activation logs “No clipboard tool found” |
+| Converter (currency) | network access to `options.ratesUrl` | unit conversions keep working; currency results appear only once rates are cached |
+| Clipboard | `cliphist` + its watcher service (`cliphist-paste.service`, uses `wl-paste`) | plugin dormant |
+| Window | KDE Plasma/KWin on the session bus + `busctl` (systemd) | plugin dormant |
+| Color, Emoji, Calculator | none beyond the clipboard tool | — |
+
+Install hints: `sudo dnf install wl-clipboard cliphist xdg-utils` (Nobara/
+Fedora) · `sudo pacman -S wl-clipboard cliphist xdg-utils` (Arch/CachyOS).
+
+### Reference plugin: Google Search
 
 `src/plugins/google/` — the example every plugin author should copy.
 
@@ -435,7 +473,7 @@ The general lesson for trigger design: implicit detection needs a
 don't have), plus an explicit escape-hatch prefix for edge cases —
 never trigger on plain words/numbers alone.
 
-### 9c. Converter (units + currency)
+### 9c. Converter
 
 `src/plugins/converter/` — one plugin, two internal categories
 sharing parser/result/clipboard logic:
@@ -591,11 +629,14 @@ by talking to KWin's `WindowsRunner` (`org.kde.krunner1` on
 
 ## 10. Testing a plugin
 
-1. `python3 -m py_compile src/neo-search src/plugins/<id>/plugin.py`
-2. `pyright src/neo-search` and `ruff check src/neo-search` stay clean.
+1. `python3 -m py_compile src/neo-search src/backend/*.py src/plugins/<id>/plugin.py`
+2. `pyright src/neo-search src/backend src/plugins/<id>` and
+   `ruff check src/neo-search src/backend src/plugins/<id>` stay clean.
 3. Restart/reload the daemon (`systemctl --user restart neo-search.service`
-   or trigger `reload_config`), open the overlay, type a query with
-   and without app matches; try Enter and Alt+Enter.
+   or `neo-search reload`), open the overlay, type a query with
+   and without app matches; try Enter and Alt+Enter (and any
+   `keybindings` you declared, plus `neo-search clear-cache` if you
+   implemented `clear_cache`).
 4. Break it on purpose once (bad manifest, exception in `search`)
    and confirm the daemon logs a warning and keeps working.
 
@@ -607,6 +648,14 @@ by talking to KWin's `WindowsRunner` (`org.kde.krunner1` on
 | “Skipping plugin …” in journal | Manifest id ≠ directory name, `api` mismatch, import error, or missing `search`/`activate`. |
 | Icon missing (generic shown) | Relative asset not inside the plugin dir, or unreadable SVG/PNG. Theme names must exist in the icon theme. |
 | Alt+Enter opens normal window | Default browser detection found an unknown browser for private flags (see §9 log warning), or `$BROWSER` points at a wrapper script whose name hides the real browser. |
+| Prefix query shows nothing | Check that plugin's trigger table in §9: prefixes are exact (`win`, `w/`, `clip`, `cp`, `yt`, `emoji`, `:`), and some need a space (`yt lofi`) or a closing form (`:fire`). |
+| `Ctrl+D` does nothing | A clipboard result must be selected (bindings are scoped per plugin, §7b) and `cliphist` must be installed. |
+| Window plugin empty | KDE Plasma only: KWin must be on the session bus and `busctl` present (§9h). |
+| Currency conversion missing | No rates cached yet (first fetch is background), offline, or `currency` disabled (§9c). Units still work. |
+| Clipboard plugin dormant | `cliphist` not on PATH or its watcher service not running (§9g). |
+| Search-bar icon doesn't swap | The selected result's plugin must declare `searchBarIcon` (manifest or per result, §7a). |
+| `clear-cache` shows `0 B` | Caches were empty (fresh daemon, no color searches yet) — sizes are what was actually freed (§5). |
+| Edits to a plugin not applied | Run `neo-search reload` (or restart the daemon); modules are re-imported on reload. |
 
 ## 12. Roadmap (intentionally out of scope for API 1)
 
