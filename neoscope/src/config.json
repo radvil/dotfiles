@@ -28,6 +28,9 @@
     },
     "window": {
       "enabled": true
+    },
+    "audio": {
+      "enabled": true
     }
   }
 }

@@ -1,0 +1,17 @@
+{
+  "id": "audio",
+  "name": "Audio Sink",
+  "version": "1.0.0",
+  "api": 1,
+  "enabled": true,
+  "description": "Switch the default audio output: /sink or /audio lists devices, /sink <words> filters (bare sink/audio still work). Enter switches the default and moves playing streams, Alt+Enter switches the default only, Ctrl+D toggles mute. Uses pactl (PipeWire/PulseAudio) with a wpctl fallback.",
+  "icon": "audio.svg",
+  "searchBarIcon": "audio.svg",
+  "showWhen": "always",
+  "keybindings": {
+    "mute": "Ctrl+D"
+  },
+  "options": {
+    "limit": 8
+  }
+}

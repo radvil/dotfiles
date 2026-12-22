@@ -180,7 +180,9 @@ and copies the emoji (Alt+Enter copies the shortcode). The **Clipboard**
 plugin (`src/plugins/clipboard/`) searches cliphist history via `clip <words>`.
 The
 **Window** switcher (`src/plugins/window/`) focuses open windows on KDE via
-`win <words>` (KWin's WindowsRunner over D-Bus). Full specification and
+`win <words>` (KWin's WindowsRunner over D-Bus). The **Audio Sink** plugin
+(`src/plugins/audio/`) switches the default output with `/sink <words>`
+(Ctrl+D mutes). Full specification and
 per-plugin dependencies: [`docs/plugin.md`](docs/plugin.md).
 
 ## CLI Commands

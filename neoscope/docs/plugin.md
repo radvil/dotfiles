@@ -380,6 +380,7 @@ one is the reference example to copy.
 | Emoji | `emoji <words>`, `:code` | [§9f](#9f-emoji-picker) |
 | Clipboard | `clip` / `cp` (cliphist) | [§9g](#9g-clipboard-history-cliphist) |
 | Window | `win` / `w/` (KWin) | [§9h](#9h-window-switcher-kwin) |
+| Audio Sink | `sink` / `audio` (pactl/wpctl) | [§9i](#9i-audio-sink) |
 
 ### Plugin dependencies
 
@@ -395,6 +396,7 @@ when one is missing — a plugin dependency never breaks the daemon:
 | Converter (currency) | network access to `options.ratesUrl` | unit conversions keep working; currency results appear only once rates are cached |
 | Clipboard | `cliphist` + its watcher service (`cliphist-paste.service`, uses `wl-paste`) | plugin dormant |
 | Window | KDE Plasma/KWin on the session bus + `busctl` (systemd) | plugin dormant |
+| Audio Sink | `pactl` (PipeWire/PulseAudio) or `wpctl` (wireplumber) | plugin dormant |
 | Color, Emoji, Calculator | none beyond the clipboard tool | — |
 
 Install hints: `sudo dnf install wl-clipboard cliphist xdg-utils` (Nobara/
@@ -626,6 +628,31 @@ by talking to KWin's `WindowsRunner` (`org.kde.krunner1` on
   (dormant, like clipboard without cliphist); other desktops are
   unaffected. `busctl` missing → one warning, dormant.
 - No `clear_cache` payload (in-memory query cache only, returns 0).
+
+### 9i. Audio Sink
+
+`src/plugins/audio/` — switch the default audio output:
+
+| Query | Result |
+|---|---|
+| `/sink`, `/audio` | all sinks, current default first (● marker) |
+| `/sink headphones`, `/audio usb` | filtered by description or device name |
+| `sink …`, `audio …` | legacy bare forms (still work during transition) |
+
+Command-style `/` prefixes are the convention for the extra
+(non-core-search) plugins; core search plugins (Google, Calculator,
+Converter, apps) keep their own symbolic triggers.
+
+- **Data**: `pactl -f json list sinks` (+ `pactl get-default-sink`),
+  falling back to `pactl list short sinks` (old pactl) and then
+  `wpctl status` parsing (wireplumber). Cached 0.5s.
+- **Activation**: Enter = `set-default-sink` **and** move all playing
+  streams onto it; Alt+Enter = set default only; **Ctrl+D** =
+  `set-sink-mute … toggle` (manifest `keybindings`, §7b; overlay stays
+  open and the list refreshes).
+- Subtitle shows state, volume, mute and the available actions.
+- Dormant when neither `pactl` nor `wpctl` exists; no other plugin is
+  affected. No daemon/QML changes needed.
 
 ## 10. Testing a plugin
 
