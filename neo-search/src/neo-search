@@ -226,6 +226,23 @@ def _load_daemon_classes():
     class ThemeIconProvider(QQuickImageProvider):
         def __init__(self):
             super().__init__(QQuickImageProvider.ImageType.Image)
+
+        def _resolve_icon(self, icon_name: str) -> QIcon:
+            if icon_name:
+                if os.path.exists(icon_name):
+                    icon = QIcon(icon_name)
+                else:
+                    icon = QIcon.fromTheme(icon_name)
+                if not icon.isNull():
+                    return icon
+            # Unknown/missing icon: fall back to a generic app icon
+            # instead of returning a blank (invisible) image.
+            for fallback in ("application-x-executable", "image-missing"):
+                icon = QIcon.fromTheme(fallback)
+                if not icon.isNull():
+                    return icon
+            return QIcon()
+
         def requestImage(
             self, id: str | None, requestedSize: QSize
         ) -> tuple[QImage, QSize]:
@@ -234,12 +251,7 @@ def _load_daemon_classes():
             h = requestedSize.height() if requestedSize.height() > 0 else 48
             img = QImage(w, h, QImage.Format.Format_ARGB32)
             img.fill(0)
-            if not icon_name:
-                return img, QSize(w, h)
-            if os.path.isabs(icon_name) and os.path.exists(icon_name):
-                icon = QIcon(icon_name)
-            else:
-                icon = QIcon.fromTheme(icon_name)
+            icon = self._resolve_icon(icon_name)
             if icon.isNull():
                 return img, QSize(w, h)
             pixmap = icon.pixmap(w, h)
