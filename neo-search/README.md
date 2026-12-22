@@ -21,7 +21,8 @@ It runs as a lightweight Python + PyQt6/QML daemon with a UNIX socket IPC layer,
 Install the system PyQt6 bindings matching Fedora/Nobara's Qt6/Plasma 6 stack:
 
 ```bash
-sudo dnf install python3-pyqt6
+sudo dnf install python3-pyqt6        # Nobara / Fedora
+sudo pacman -S python-pyqt6           # Arch / CachyOS
 ```
 
 Verify the import:
@@ -34,10 +35,10 @@ python3 -c "from PyQt6.QtCore import QObject; print('PyQt6 OK')"
 
 ## Directory Layout
 
-You can keep everything inside your dotfiles repository (for example, `$DOTFILES/src/`):
+Everything lives in this dotfiles component (`neo-search/`):
 
 ```text
-$DOTFILES/src/
+neo-search/src/
 ├── neo-search                  # Executable CLI + daemon + IPC controller
 ├── config.json                 # Main configuration
 ├── colorschemes/
@@ -125,6 +126,7 @@ Add a new theme by dropping another `<name>.json` file into `colorschemes/`.
 | --- | --- |
 | `neo-search daemon` | Starts the background Qt/QML daemon, `kdeglobals` watcher, and UNIX IPC socket. |
 | `neo-search open [seed]` | Opens the overlay, optionally pre-seeding the search box with `seed`. |
+| `neo-search toggle [seed]` | Toggles the overlay (this is what the global shortcut should bind to). |
 | `neo-search hide` | Hides the overlay and clears any pending buffer. |
 | `neo-search buffer-key <key>` | Buffers a keystroke (`a-z`, `0-9`, space, `-`, `.`, `Backspace`, `Return`, `Escape`) and ensures the overlay is visible. |
 | `neo-search flush` | Flushes the buffered text into the search line (and launches the top match if `Return` was buffered). |
@@ -170,15 +172,15 @@ When the `neo-search` window is open:
 
 ### 1. Autostart the Daemon
 
-Create `~/.config/autostart/org.neo.InstantSearch.desktop`:
+The dotfiles installer does this for you: `manifest.jsonc` copies
+`src/neo-search.service` to `~/.config/systemd/user/` and
+`builds/install.sh` masks KRunner and enables the service. Manually, it is just:
 
-```ini
-[Desktop Entry]
-Type=Application
-Name=neo-search Daemon
-Exec=neo-search daemon
-Terminal=false
-X-KDE-autostart-phase=2
+```bash
+mkdir -p ~/.config/systemd/user
+cp src/neo-search.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now neo-search.service
 ```
 
 ### 2. Bind a Global Shortcut

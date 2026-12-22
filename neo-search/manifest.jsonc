@@ -1,16 +1,13 @@
 {
   "name": "neo-search",
   "description": "Neo search to replace krunner",
+  // Packages only. Session wiring (mask KRunner, enable service)
+  // lives in builds/<distro>.sh -> builds/install.sh.
   "builds": {
-    "*": [
-      "sudo dnf install python3-pyqt6",
-      "systemctl --user stop plasma-krunner.service || true",
-      "systemctl --user mask plasma-krunner.service || true",
-      "chmod +x $DOTFILES/neo-search/src/neo-search",
-      "mkdir -p '$HOME/.config/systemd/user'",
-      "systemctl --user daemon-reload",
-      "systemctl --user enable --now neo-search.service || true"
-    ]
+    "nobara": ["sudo dnf install python3-pyqt6 -y"],
+    "fedora": ["sudo dnf install python3-pyqt6 -y"],
+    "cachyos": ["sudo pacman -S python-pyqt6 --noconfirm"],
+    "arch": ["sudo pacman -S python-pyqt6 --noconfirm"]
   },
   "configs": [
     {
@@ -29,10 +26,10 @@
     }
  ],
   "cleanup": [
-    "systemctl --user unmask plasma-krunner.service",
-    "systemctl --user start plasma-krunner.service",
+    "systemctl --user unmask plasma-krunner.service || true",
+    "systemctl --user start plasma-krunner.service || true",
     "systemctl --user disable --now neo-search.service || true",
-    "systemctl --user daemon-reload",
+    "systemctl --user daemon-reload || true",
     "rm -rf ~/.config/systemd/user/neo-search.service",
     "rm -rf ~/.local/bin/neo-search"
   ]
