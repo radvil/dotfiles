@@ -494,6 +494,32 @@ Google but with an explicit intent signal:
 - Enter copies the emoji character; Alt+Enter copies its
   `:shortcode:`. Icon + search-bar icon: shipped `emoji.svg`.
 
+### 9g. Clipboard History (cliphist)
+
+`src/plugins/clipboard/` — a reader over the external
+[cliphist](https://github.com/sentriz/cliphist) store, **not** a
+watcher of its own:
+
+- **Optional dependency**: requires `cliphist` on PATH with its
+  watcher running (`cliphist-paste.service`). Without it the
+  plugin is dormant (`search()` → `[]`, one warning logged) —
+  never breaks the daemon or other plugins. Same graceful pattern
+  as currency without rates.
+- **Trigger**: `clip`/`cp` (recent entries) or `clip <words>` /
+  `cp <words>` (case-insensitive, all-words substring filter,
+  newest first, capped at 12). Plain queries never trigger it.
+- **Data**: `cliphist list` output parsed in-process and cached
+  for 0.5s (per-keystroke subprocess would flicker); previews are
+  the result titles. Binary/image entries (`[[ binary data … ]]`)
+  are skipped — text only in v1. Persistence/privacy are
+  cliphist's existing choices (DB under `~/.cache/cliphist/`),
+  not re-decided here.
+- **Activation**: Enter = `cliphist decode <id>` piped back to the
+  clipboard (`wl-copy`/`xclip`/`xsel`), Alt+Enter = preview line.
+- **`clear_cache()`** runs `cliphist wipe` — a *total* history
+  wipe, not just what this plugin saw — and returns the DB size
+  freed for the `neo-search clear-cache` summary.
+
 ## 10. Testing a plugin
 
 1. `python3 -m py_compile src/neo-search src/plugins/<id>/plugin.py`

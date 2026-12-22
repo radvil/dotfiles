@@ -22,6 +22,9 @@
     },
     "emoji": {
       "enabled": true
+    },
+    "clipboard": {
+      "enabled": true
     }
   }
 }

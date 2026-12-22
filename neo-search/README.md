@@ -140,7 +140,9 @@ triggers on a `yt ` / `youtube ` prefix and opens the results page
 converts hex/rgb/hsl/hsv with alpha (`#ff003380`, `rgba(255,0,51,0.5)`)
 and shows the color itself as a swatch in the search bar. The **Emoji**
 picker (`src/plugins/emoji/`) triggers on `emoji <name>` or `:shortcode:`
-and copies the emoji (Alt+Enter copies the shortcode). Full specification: [`docs/plugin.md`](docs/plugin.md).
+and copies the emoji (Alt+Enter copies the shortcode). The **Clipboard**
+plugin (`src/plugins/clipboard/`) searches cliphist history via `clip <words>`
+(optional dependency: needs `cliphist` running; dormant without it). Full specification: [`docs/plugin.md`](docs/plugin.md).
 
 ## CLI Commands
 
