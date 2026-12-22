@@ -3,6 +3,7 @@
   "activeColorscheme": "tokyonight",
   "bufferTimeoutMs": 2000,
   "maxResults": 12,
+  "searchPosition": "center",
   "plugins": {
     "google": {
       "enabled": true

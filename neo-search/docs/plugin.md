@@ -105,6 +105,7 @@ file needs editing.
 | `enabled` | boolean | no | `true` | Shipped default. Overridden by `config.json` `plugins.<id>.enabled`. |
 | `description` | string | no | `""` | One-line summary, shown in docs/diagnostics. |
 | `icon` | string | no | `""` | Default icon for this plugin's results: a theme icon name, an absolute path, or a path relative to the plugin directory (e.g. `"google.svg"`). |
+| `searchBarIcon` | string | no | `""` | Icon shown in the **search bar** while one of this plugin's results is selected/hovered (see §7a). Same forms as `icon`. Empty = keep the default search glyph. |
 | `showWhen` | `"always"` \| `"no_results"` | no | `"always"` | `"always"`: results appended after app results. `"no_results"`: results only included when zero app results matched. |
 | `options` | object | no | `{}` | Plugin-specific settings, passed to `search()`/`activate()` as `ctx["options"]`. |
 
@@ -134,6 +135,28 @@ Example:
 
 `enabled` here wins over the manifest. The whole `plugins` section is
 optional. Invalid shapes are coerced to `{}` by config validation.
+
+**Why two `enabled` switches?** They have different owners:
+
+- The **manifest** `enabled` is the plugin author's *shipped
+  default* — it travels with the plugin code. A plugin you copy in
+  from elsewhere starts in whatever state its author chose (most
+  ship `true`; e.g. a network-dependent or experimental plugin
+  might ship `false` = opt-in).
+- The **config** `plugins.<id>.enabled` is the *user's* override for
+  this instance. Precedence is
+  `config.plugins[id].enabled ?? manifest.enabled ?? true`
+  (see `load_plugins()`).
+
+Consequences worth relying on:
+
+- Plug a plugin out temporarily without touching its files: set
+  `"enabled": false` in `config.json`, run `neo-search reload`.
+- Updating/replacing a plugin directory never silently re-enables
+  a plugin you disabled (or disables one you enabled) — your
+  choice lives in your config, not in their code.
+- Enable a shipped-disabled plugin the same way, without editing
+  its manifest (which a plugin update would overwrite).
 
 ---
 
@@ -206,6 +229,7 @@ Plugins return dicts; the daemon normalizes/validates them
 | `title` | string | **yes** | Primary line. Missing/blank → result dropped. |
 | `subtitle` | string | no | Secondary line (default `""`). Apps use their `Exec` here. |
 | `icon` | string | no | Theme icon name, absolute path, or plugin-relative asset path (resolved to absolute by the daemon). Falls back to manifest `icon`, then the generic theme fallback. |
+| `searchBarIcon` | string | no | Per-result override of the manifest's `searchBarIcon` for the search-bar swap (§7a). Same resolution rules as `icon`. |
 | `payload` | object | no | Opaque JSON-shaped data handed back to `activate()` (default `{}`). |
 
 Daemon-added fields (plugins must not set these):
@@ -242,6 +266,23 @@ Daemon-added fields (plugins must not set these):
 | Buffered `Return` keystroke (type-ahead flow) | first result | same as Enter on result[0] |
 
 The overlay hides after any activation, as before.
+
+### 7a. Search-bar icon hijack
+
+The leading icon in the search bar reflects the **selected** result
+(keyboard ↑/↓ or mouse hover — both drive `selectedIndex`):
+
+| Selected result | Search-bar icon |
+|---|---|
+| plugin with `searchBarIcon` (manifest or per-result) | that icon (cross-fades in) |
+| app result, plugin without one, or no results | default `⌕` glyph |
+
+This is declarative — plugins never touch QML. Declare it once in
+the manifest (`"searchBarIcon": "google.svg"`) for all results, or
+override per result from `search()`. Icon resolution/encoding is
+identical to result icons (theme name, absolute path, or
+plugin-relative asset; percent-decoded by the image provider).
+If the chosen icon fails to load, the default glyph stays.
 
 ---
 

@@ -11,7 +11,16 @@ Window {
     // unchanged at that resolution); other screens shrink/grow to fit,
     // clamped so the overlay stays usable on very small/large displays.
     readonly property real uiScale: Math.max(0.6, Math.min(1.4, Math.min(screenW / 2560, screenH / 1440)))
-    readonly property int searchAnchorY: Math.max(Math.round(80 * uiScale), Math.round(screenH * 0.25))
+
+    // Search-bar position: "top" | "center" (default) | "bottom",
+    // from config.json, refreshed on reload_config (paletteChanged).
+    property string searchPosition: backend.searchPosition()
+    // "top"/"center" sit a little above their nominal anchor points.
+    readonly property int searchY: searchPosition === "top"
+        ? Math.max(Math.round(80 * uiScale), Math.round(screenH * 0.20))
+        : searchPosition === "bottom"
+            ? screenH - searchHeight - Math.round(80 * uiScale)
+            : Math.round(screenH * 0.42 - searchHeight / 2)
 
     // Equal block & inline padding around the search pill
     readonly property int panelPad: 0
@@ -30,16 +39,25 @@ Window {
         : Math.min(maxListHeight, visibleRowCount * rowHeight + Math.max(0, visibleRowCount - 1) * rowSpacing + listPad)
 
     readonly property int listGap: Math.round(16 * uiScale)
-    readonly property int bottomPad: Math.round(24 * uiScale)
 
-    // Fixed window geometry: height never changes while searching, so
-    // the compositor cannot reposition the window and the search pill
-    // stays put. Result-count animation happens inside resultsPanel.
-    readonly property int contentHeight: searchAnchorY + searchHeight + panelPad * 2
-        + maxListHeight + bottomPad
+    // Results grow downward, unless that would overflow the screen
+    // (always upward for "bottom", where there is no room below).
+    readonly property bool listAbove: {
+        if (searchPosition === "bottom")
+            return true
+        if (searchPosition !== "center")
+            return false
+        const belowSpace = screenH - (searchY + searchHeight + listGap)
+        const aboveSpace = searchY - listGap
+        return belowSpace < activeListHeight && aboveSpace > belowSpace
+    }
 
+    // Full-height, pinned window: geometry never changes while
+    // searching, so the compositor cannot reposition the window and
+    // the search pill stays put at its anchor. All motion (entrance,
+    // list growth, flip) happens inside.
     width: Math.round(960 * uiScale)
-    height: contentHeight
+    height: screenH
     // Pin top-center (honored on X11; Wayland may ignore, where the
     // constant size above still guarantees no repositioning).
     x: Math.round((screenW - width) / 2)
@@ -54,7 +72,15 @@ Window {
     property bool dropdownShown: false
 
     readonly property int panelBaseY: searchPanel.y + searchPanel.height + listGap
+    readonly property int resultsY: listAbove ? searchY - listGap - activeListHeight : panelBaseY
     readonly property int slideOffset: Math.round(18 * uiScale)
+
+    // Search-bar icon API: when the selected/hovered result comes from
+    // a plugin declaring a searchBarIcon, the leading icon swaps to it.
+    readonly property var selectedResult: (results.length > 0 && selectedIndex >= 0 && selectedIndex < results.length)
+        ? results[selectedIndex] : null
+    readonly property string searchBarIcon: selectedResult && selectedResult.searchBarIcon
+        ? selectedResult.searchBarIcon : ""
 
     // Palette roles
     readonly property color panelBg: pal.bg
@@ -79,6 +105,7 @@ Window {
 
     function refreshTheme() {
         root.pal = backend.currentPalette()
+        root.searchPosition = backend.searchPosition()
     }
 
     function resetToEmpty() {
@@ -88,7 +115,7 @@ Window {
         root.selectedIndex = 0
         root.dropdownShown = false
         resultsPanel.opacity = 0
-        resultsPanel.y = root.panelBaseY + root.slideOffset
+        resultsPanel.y = root.resultsY + root.slideOffset
     }
 
     function syncResults(nextResults) {
@@ -102,16 +129,16 @@ Window {
             root.selectedIndex = 0
             root.dropdownShown = false
             resultsPanel.opacity = 0
-            resultsPanel.y = root.panelBaseY + root.slideOffset
+            resultsPanel.y = root.resultsY + root.slideOffset
         } else if (!hadResults && !root.dropdownShown) {
             root.dropdownShown = true
             resultsPanel.opacity = 0
-            resultsPanel.y = root.panelBaseY + root.slideOffset
+            resultsPanel.y = root.resultsY + root.slideOffset
             dropdownReveal.restart()
         } else {
             dropdownReveal.stop()
             resultsPanel.opacity = 1
-            resultsPanel.y = root.panelBaseY
+            resultsPanel.y = root.resultsY
         }
     }
 
@@ -191,13 +218,13 @@ Window {
     Item {
         id: content
         anchors.fill: parent
-        transformOrigin: Item.Top
+        transformOrigin: root.searchPosition === "bottom" ? Item.Bottom : Item.Top
 
     // Search card/panel behind the full-pill search bar (equal block & inline padding)
     Rectangle {
         id: searchPanel
         x: 0
-        y: root.searchAnchorY
+        y: root.searchY
         width: parent.width
         height: root.searchHeight + root.panelPad * 2
         radius: root.searchRadius
@@ -233,15 +260,48 @@ Window {
                 anchors.rightMargin: Math.round(24 * root.uiScale)
                 spacing: Math.round(20 * root.uiScale)
 
-                Text {
-                    text: "⌕"
-                    color: queryInput.activeFocus ? root.accentColor : root.mutedColor
-                    font.pixelSize: Math.round(56 * root.uiScale)
+                Item {
+                    width: Math.round(56 * root.uiScale)
+                    height: Math.round(56 * root.uiScale)
 
-                    Behavior on color {
-                        ColorAnimation {
-                            duration: 150
-                            easing.type: Easing.OutCubic
+                    Text {
+                        anchors.centerIn: parent
+                        text: "⌕"
+                        color: queryInput.activeFocus ? root.accentColor : root.mutedColor
+                        font.pixelSize: Math.round(56 * root.uiScale)
+                        opacity: root.searchBarIcon === "" ? 1 : 0
+                        visible: opacity > 0
+
+                        Behavior on color {
+                            ColorAnimation {
+                                duration: 150
+                                easing.type: Easing.OutCubic
+                            }
+                        }
+
+                        Behavior on opacity {
+                            NumberAnimation {
+                                duration: 150
+                                easing.type: Easing.OutCubic
+                            }
+                        }
+                    }
+
+                    Image {
+                        anchors.centerIn: parent
+                        width: Math.round(44 * root.uiScale)
+                        height: Math.round(44 * root.uiScale)
+                        source: root.searchBarIcon !== ""
+                            ? "image://theme/" + encodeURIComponent(root.searchBarIcon) : ""
+                        asynchronous: false
+                        opacity: status === Image.Ready ? 1 : 0
+                        visible: opacity > 0
+
+                        Behavior on opacity {
+                            NumberAnimation {
+                                duration: 150
+                                easing.type: Easing.OutCubic
+                            }
                         }
                     }
                 }
@@ -334,7 +394,7 @@ Window {
         id: resultsPanel
         visible: root.results.length > 0
         x: 0
-        y: root.panelBaseY + root.slideOffset
+        y: root.resultsY + root.slideOffset
         opacity: 0
         width: parent.width
         height: root.activeListHeight
@@ -343,6 +403,15 @@ Window {
         clip: true
 
         Behavior on height {
+            NumberAnimation {
+                duration: 180
+                easing.type: Easing.OutCubic
+            }
+        }
+
+        // Keeps the panel anchored to the search bar when the list
+        // flips above it and its height animates.
+        Behavior on y {
             NumberAnimation {
                 duration: 180
                 easing.type: Easing.OutCubic
@@ -364,8 +433,8 @@ Window {
             NumberAnimation {
                 target: resultsPanel
                 property: "y"
-                from: root.panelBaseY + root.slideOffset
-                to: root.panelBaseY
+                from: root.resultsY + root.slideOffset
+                to: root.resultsY
                 duration: 270
                 easing.type: Easing.OutCubic
             }

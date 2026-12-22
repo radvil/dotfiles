@@ -89,7 +89,8 @@ Runtime files are kept out of your dotfiles directory under `$XDG_RUNTIME_DIR`:
   "followSystem": true,
   "activeColorscheme": "tokyonight",
   "bufferTimeoutMs": 2000,
-  "maxResults": 12
+  "maxResults": 12,
+  "searchPosition": "center"
 }
 ```
 
@@ -99,6 +100,7 @@ Runtime files are kept out of your dotfiles directory under `$XDG_RUNTIME_DIR`:
 | `activeColorscheme` | string | `"tokyonight"` | Filename stem (without `.json`) of the active palette inside `colorschemes/`. |
 | `bufferTimeoutMs` | integer | `2000` | Safety timeout (ms) before buffered keystrokes are automatically flushed. |
 | `maxResults` | integer | `12` | Maximum number of app results shown in the launcher list. |
+| `searchPosition` | string | `"center"` | Search-bar anchor: `"top"`, `"center"`, or `"bottom"`. The window geometry is fixed (full-height, pinned), so the bar never moves while searching. Results grow downward from the bar, except at `"bottom"` (and when they'd overflow at `"center"` on short screens) where they grow upward above it. Apply changes with `neo-search reload`. |
 
 ### Colorschemes (`colorschemes/*.json`)
 
@@ -140,6 +142,7 @@ specification: [`docs/plugin.md`](docs/plugin.md).
 | `neo-search open [seed]` | Opens the overlay, optionally pre-seeding the search box with `seed`. |
 | `neo-search toggle [seed]` | Toggles the overlay (this is what the global shortcut should bind to). |
 | `neo-search hide` | Hides the overlay and clears any pending buffer. |
+| `neo-search reload` | Reloads config and plugins in the running daemon (after editing `config.json` or adding/removing plugins). |
 | `neo-search buffer-key <key>` | Buffers a keystroke (`a-z`, `0-9`, space, `-`, `.`, `Backspace`, `Return`, `Escape`) and ensures the overlay is visible. |
 | `neo-search flush` | Flushes the buffered text into the search line (and launches the top match if `Return` was buffered). |
 | `neo-search list-colorschemes` | Lists available JSON colorschemes found in `colorschemes/`. |

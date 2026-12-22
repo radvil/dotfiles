@@ -63,6 +63,7 @@ def load_config() -> dict:
         "activeColorscheme": "tokyonight",
         "bufferTimeoutMs": 2000,
         "maxResults": 12,
+        "searchPosition": "center",
         "plugins": {},
     }
     if CONFIG_PATH.exists():
@@ -86,6 +87,8 @@ def load_config() -> dict:
         cfg["activeColorscheme"] = "tokyonight"
     if not isinstance(cfg.get("plugins"), dict):
         cfg["plugins"] = {}
+    if cfg.get("searchPosition") not in ("top", "center", "bottom"):
+        cfg["searchPosition"] = "center"
     return cfg
 
 
@@ -298,24 +301,40 @@ def load_plugins(cfg: dict) -> dict[str, dict]:
     return plugins
 
 
+def _resolve_plugin_asset(plugin: dict, value: object) -> str:
+    """Theme name stays as-is; plugin-relative paths become absolute."""
+    if not isinstance(value, str) or not value:
+        return ""
+    if not os.path.isabs(value):
+        candidate = plugin["dir"] / value
+        if candidate.exists():
+            return str(candidate)
+    return value
+
+
 def _normalize_plugin_result(item: object, plugin: dict) -> dict | None:
     if not isinstance(item, dict):
         return None
     title = item.get("title")
     if not isinstance(title, str) or not title.strip():
         return None
-    icon = item.get("icon") or plugin["manifest"].get("icon", "")
-    if isinstance(icon, str) and icon and not os.path.isabs(icon):
-        candidate = plugin["dir"] / icon
-        if candidate.exists():
-            icon = str(candidate)
+    manifest = plugin["manifest"]
+    icon = _resolve_plugin_asset(
+        plugin, item.get("icon") or manifest.get("icon", "")
+    )
+    # Search-bar icon: per-result override, else the plugin manifest's
+    # declared searchBarIcon, else "" (default search glyph in QML).
+    search_bar_icon = _resolve_plugin_asset(
+        plugin, item.get("searchBarIcon") or manifest.get("searchBarIcon", "")
+    )
     payload = item.get("payload")
     return {
         "kind": "plugin",
-        "plugin": plugin["manifest"]["id"],
+        "plugin": manifest["id"],
         "title": title,
         "subtitle": str(item.get("subtitle", "")),
-        "icon": str(icon),
+        "icon": icon,
+        "searchBarIcon": search_bar_icon,
         "payload": payload if isinstance(payload, dict) else {},
     }
 
@@ -544,6 +563,10 @@ def _load_daemon_classes():
         def followSystem(self):
             return bool(self.config.get("followSystem", True))
 
+        @pyqtSlot(result="QString")
+        def searchPosition(self):
+            return str(self.config.get("searchPosition", "center"))
+
         @pyqtSlot(bool)
         def setFollowSystem(self, enabled: bool):
             self.config["followSystem"] = bool(enabled)
@@ -594,6 +617,7 @@ def _load_daemon_classes():
                     "title": app["name"],
                     "subtitle": app["exec"],
                     "icon": app["icon"],
+                    "searchBarIcon": "",
                     "payload": {"exec": app["exec"]},
                 }
                 for _score, app in scored[:limit]
@@ -731,6 +755,7 @@ def main():
     p_toggle.add_argument("seed", nargs="?", default="")
 
     sub.add_parser("hide")
+    sub.add_parser("reload")
     sub.add_parser("flush")
     sub.add_parser("list-colorschemes")
 
@@ -791,6 +816,9 @@ def main():
         ipc_or_exit({"cmd": "open", "seed": args.seed})
     elif args.command == "hide":
         ipc_or_exit({"cmd": "hide"})
+    elif args.command == "reload":
+        ipc_or_exit({"cmd": "reload_config"})
+        print("Config and plugins reloaded")
     elif args.command == "buffer-key":
         ipc_or_exit({"cmd": "buffer_key", "key": args.key})
     elif args.command == "flush":
