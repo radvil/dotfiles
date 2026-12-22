@@ -31,6 +31,10 @@ Window {
     property var pal: backend.currentPalette()
     property var results: []
     property int selectedIndex: 0
+    property bool dropdownShown: false
+
+    readonly property int panelBaseY: searchPanel.y + searchPanel.height + 16
+    readonly property int slideOffset: 18
 
     // Palette roles
     readonly property color panelBg: pal.bg
@@ -58,9 +62,37 @@ Window {
     }
 
     function resetToEmpty() {
+        dropdownReveal.stop()
         queryInput.text = ""
         root.results = []
         root.selectedIndex = 0
+        root.dropdownShown = false
+        resultsPanel.opacity = 0
+        resultsPanel.y = root.panelBaseY + root.slideOffset
+    }
+
+    function syncResults(nextResults) {
+        const hadResults = root.results.length > 0
+        root.results = nextResults
+        root.selectedIndex = 0
+
+        if (nextResults.length === 0) {
+            dropdownReveal.stop()
+            root.results = []
+            root.selectedIndex = 0
+            root.dropdownShown = false
+            resultsPanel.opacity = 0
+            resultsPanel.y = root.panelBaseY + root.slideOffset
+        } else if (!hadResults && !root.dropdownShown) {
+            root.dropdownShown = true
+            resultsPanel.opacity = 0
+            resultsPanel.y = root.panelBaseY + root.slideOffset
+            dropdownReveal.restart()
+        } else {
+            dropdownReveal.stop()
+            resultsPanel.opacity = 1
+            resultsPanel.y = root.panelBaseY
+        }
     }
 
     Connections {
@@ -76,13 +108,13 @@ Window {
                 queryInput.forceActiveFocus()
             } else {
                 hideDebounce.stop()
+                root.resetToEmpty()
             }
         }
         function onQueryInjected(text, submit) {
             queryInput.text = text
             queryInput.cursorPosition = text.length
-            root.results = backend.search(text)
-            root.selectedIndex = 0
+            root.syncResults(backend.search(text))
             if (submit && root.results.length > 0) {
                 backend.launch(root.results[0].exec)
             }
@@ -96,6 +128,7 @@ Window {
         onTriggered: {
             if (!root.active && root.visible) {
                 root.visible = false
+                root.resetToEmpty()
                 backend.notifyHidden()
             }
         }
@@ -153,8 +186,7 @@ Window {
                     background: Item {}
 
                     onTextChanged: {
-                        root.results = backend.search(text)
-                        root.selectedIndex = 0
+                        root.syncResults(backend.search(text))
                     }
 
                     Keys.onPressed: (event) => {
@@ -163,6 +195,7 @@ Window {
                         if (event.key === Qt.Key_Escape || (ctrl && event.key === Qt.Key_BracketLeft)) {
                             hideDebounce.stop()
                             root.visible = false
+                            root.resetToEmpty()
                             backend.notifyHidden()
                             event.accepted = true
                         } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
@@ -220,11 +253,35 @@ Window {
         id: resultsPanel
         visible: root.results.length > 0
         x: 0
-        y: searchPanel.y + searchPanel.height + 16
+        y: root.panelBaseY + root.slideOffset
+        opacity: 0
         width: parent.width
         height: root.activeListHeight
         radius: root.searchRadius
         color: root.panelBg
+        clip: true
+
+        ParallelAnimation {
+            id: dropdownReveal
+
+            NumberAnimation {
+                target: resultsPanel
+                property: "opacity"
+                from: 0
+                to: 1
+                duration: 270
+                easing.type: Easing.OutCubic
+            }
+
+            NumberAnimation {
+                target: resultsPanel
+                property: "y"
+                from: root.panelBaseY + root.slideOffset
+                to: root.panelBaseY
+                duration: 270
+                easing.type: Easing.OutCubic
+            }
+        }
 
         ListView {
             id: resultsList
@@ -285,7 +342,7 @@ Window {
                             text: modelData.name
                             color: isSelected ? root.fgColor : root.mutedColor
                             font.pixelSize: 28
-                            font.weight: isSelected ? Font.Medium : Font.Medium
+                            font.weight: Font.Medium
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                         }

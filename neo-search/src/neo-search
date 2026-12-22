@@ -3,6 +3,7 @@ import argparse
 import configparser
 import glob
 import json
+import logging
 import os
 import socket
 import sys
@@ -10,10 +11,12 @@ import threading
 import time
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, QTimer, QSize, QUrl, pyqtSignal, pyqtSlot
+from PyQt6.QtCore import QObject, QSize, QTimer, QUrl, pyqtSignal, pyqtSlot
 from PyQt6.QtGui import QGuiApplication, QIcon, QImage
 from PyQt6.QtQml import QQmlApplicationEngine
 from PyQt6.QtQuick import QQuickImageProvider
+
+logger = logging.getLogger("neo-search")
 
 SCRIPT_PATH = Path(__file__).resolve()
 BASE_DIR = Path(os.environ.get("NEO_SEARCH_DIR", SCRIPT_PATH.parent))
@@ -42,10 +45,14 @@ def load_colorschemes() -> dict[str, dict]:
     for p in sorted(SCHEME_DIR.glob("*.json")):
         try:
             data = json.loads(p.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                logger.warning("Skipping colorscheme %s: expected JSON object", p)
+                continue
             key = p.stem.lower()
             data.setdefault("name", key)
             schemes[key] = data
-        except Exception:
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            logger.warning("Skipping colorscheme %s: %s", p, exc)
             continue
     return schemes
 
@@ -59,9 +66,13 @@ def load_config() -> dict:
     }
     if CONFIG_PATH.exists():
         try:
-            cfg.update(json.loads(CONFIG_PATH.read_text(encoding="utf-8")))
-        except Exception:
-            pass
+            loaded = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                cfg.update(loaded)
+            else:
+                logger.warning("Ignoring %s: expected JSON object", CONFIG_PATH)
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            logger.warning("Failed to load config %s: %s", CONFIG_PATH, exc)
     return cfg
 
 
@@ -77,14 +88,22 @@ def read_kde_palette() -> dict:
     cp = configparser.ConfigParser(interpolation=None)
     try:
         cp.read(KDEGLOBALS_PATH, encoding="utf-8")
-    except Exception:
+    except (configparser.Error, OSError, UnicodeDecodeError) as exc:
+        logger.warning(
+            "Failed to read %s, using default palette: %s", KDEGLOBALS_PATH, exc
+        )
         return pal
 
     def rgb_to_hex(val: str, fallback: str) -> str:
+        if not isinstance(val, str):
+            return fallback
+        parts = [p.strip() for p in val.split(",")[:3]]
+        if len(parts) < 3:
+            return fallback
         try:
-            r, g, b = [int(x.strip()) for x in val.split(",")[:3]]
+            r, g, b = (int(p) for p in parts)
             return f"#{r:02x}{g:02x}{b:02x}"
-        except Exception:
+        except ValueError:
             return fallback
 
     win_bg = cp.get("Colors:Window", "BackgroundNormal", fallback="")
@@ -93,15 +112,17 @@ def read_kde_palette() -> dict:
     sel_bg = cp.get("Colors:Selection", "BackgroundNormal", fallback="")
     inactive = cp.get("Colors:Window", "ForegroundInactive", fallback=win_fg)
 
-    pal.update({
-        "name": "system",
-        "bg": rgb_to_hex(win_bg, pal["bg"]),
-        "surface": rgb_to_hex(view_bg, pal["surface"]),
-        "fg": rgb_to_hex(win_fg, pal["fg"]),
-        "muted": rgb_to_hex(inactive, pal["muted"]),
-        "accent": rgb_to_hex(sel_bg, pal["accent"]),
-        "border": rgb_to_hex(sel_bg, pal["border"]),
-    })
+    pal.update(
+        {
+            "name": "system",
+            "bg": rgb_to_hex(win_bg, pal["bg"]),
+            "surface": rgb_to_hex(view_bg, pal["surface"]),
+            "fg": rgb_to_hex(win_fg, pal["fg"]),
+            "muted": rgb_to_hex(inactive, pal["muted"]),
+            "accent": rgb_to_hex(sel_bg, pal["accent"]),
+            "border": rgb_to_hex(sel_bg, pal["border"]),
+        }
+    )
     return pal
 
 
@@ -119,9 +140,9 @@ def load_desktop_apps() -> list[dict]:
             cp = configparser.ConfigParser(interpolation=None)
             try:
                 cp.read(p, encoding="utf-8")
-            except Exception:
+            except Exception:  # noqa: BLE001, S112
                 continue
-            entry = cp["Desktop Entry"] if "Desktop Entry" in cp else None
+            entry = cp["Desktop Entry"] if "Desktop Entry" in cp else None  # noqa: SIM401
             if not entry:
                 continue
             if entry.get("NoDisplay", "false").lower() == "true":
@@ -132,7 +153,9 @@ def load_desktop_apps() -> list[dict]:
             exec_cmd = entry.get("Exec", "")
             if not name or not exec_cmd:
                 continue
-            cleaned = " ".join(tok for tok in exec_cmd.split() if not tok.startswith("%"))
+            cleaned = " ".join(
+                tok for tok in exec_cmd.split() if not tok.startswith("%")
+            )
             apps[name] = {
                 "name": name,
                 "exec": cleaned,
@@ -158,9 +181,19 @@ def send_ipc(payload: dict) -> dict:
 class ThemeIconProvider(QQuickImageProvider):
     def __init__(self):
         super().__init__(QQuickImageProvider.ImageType.Image)
-    def requestImage(self, id: str, size: QSize = QSize(), requestedSize: QSize = QSize()):
+    def requestImage(
+        self, id: str, size: QSize = QSize(), requestedSize: QSize = QSize()
+    ):
         icon_name = id.split("?", 1)[0]
-        target = requestedSize if (requestedSize and requestedSize.width() > 0 and requestedSize.height() > 0) else size
+        target = (
+            requestedSize
+            if (
+                requestedSize
+                and requestedSize.width() > 0
+                and requestedSize.height() > 0
+            )
+            else size
+        )
         w = target.width() if (target and target.width() > 0) else 48
         h = target.height() if (target and target.height() > 0) else 48
         img = QImage(w, h, QImage.Format.Format_ARGB32)
@@ -195,11 +228,9 @@ class Backend(QObject):
         self._submit_pending = False
         self._version = 0
         self._stop = False
-
         self._buf_timer = QTimer(self)
         self._buf_timer.setSingleShot(True)
         self._buf_timer.timeout.connect(self.flush_buffer)
-
         threading.Thread(target=self._watch_kdeglobals, daemon=True).start()
         threading.Thread(target=self._serve_ipc, daemon=True).start()
 
@@ -268,7 +299,7 @@ class Backend(QObject):
                 self.visibilityChanged.emit(True)
                 if seed:
                     self.queryInjected.emit(seed, False)
-            return { "ok": True, "visible": self._visible }
+            return {"ok": True, "visible": self._visible}
         if cmd == "hide":
             self._visible = False
             self._buffer = ""
@@ -437,7 +468,10 @@ def main():
         name = args.name.lower()
         schemes = load_colorschemes()
         if name not in schemes:
-            print(f"Unknown colorscheme '{name}'. Available: {', '.join(schemes)}", file=sys.stderr)
+            print(
+                f"Unknown colorscheme '{name}'. Available: {', '.join(schemes)}",
+                file=sys.stderr,
+            )
             sys.exit(1)
         cfg = load_config()
         cfg["followSystem"] = False
