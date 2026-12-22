@@ -107,6 +107,7 @@ file needs editing.
 | `icon` | string | no | `""` | Default icon for this plugin's results: a theme icon name, an absolute path, or a path relative to the plugin directory (e.g. `"google.svg"`). |
 | `searchBarIcon` | string | no | `""` | Icon shown in the **search bar** while one of this plugin's results is selected/hovered (see §7a). Same forms as `icon`. Empty = keep the default search glyph. |
 | `showWhen` | `"always"` \| `"no_results"` | no | `"always"` | `"always"`: results appended after app results. `"no_results"`: results only included when zero app results matched. |
+| `keybindings` | object | no | `{}` | Action name → key combo (e.g. `"delete": "Ctrl+D"`), active **only** while one of this plugin's results is selected (§7b). |
 | `options` | object | no | `{}` | Plugin-specific settings, passed to `search()`/`activate()` as `ctx["options"]`. |
 
 Example:
@@ -192,6 +193,17 @@ Called when the user activates one of this plugin's results.
   processes and return; do not block. Exceptions are caught and
   logged by the daemon — but prefer handling expected errors locally
   with a warning log.
+
+### `handle_action(action, payload, ctx) -> bool` (optional)
+
+Called when the user presses a key bound in this plugin's manifest
+`keybindings` (§7b) while one of its results is selected. Unlike
+`activate()` this runs **synchronously** (QML refreshes results
+immediately after, if you return `True`) — keep it fast/local.
+Return `True` if handled: the overlay stays open and results are
+re-queried with the selection index preserved (clamped). Return
+`False` to fall through to normal key handling. Invalidate any
+list caches you own inside the hook so the refresh sees fresh data.
 
 ### `clear_cache() -> None` (optional)
 
@@ -301,6 +313,35 @@ override per result from `search()`. Icon resolution/encoding is
 identical to result icons (theme name, absolute path, or
 plugin-relative asset; percent-decoded by the image provider).
 If the chosen icon fails to load, the default glyph stays.
+
+### 7b. Per-plugin keybindings
+
+Beyond Enter/Alt+Enter, a plugin may bind extra keys — **only while
+one of its own results is selected** (keyboard or hover). Declared
+in the manifest, dispatched by the daemon, handled by the plugin:
+
+```json
+"keybindings": { "delete": "Ctrl+D" }
+```
+
+```python
+def handle_action(action, payload, ctx) -> bool:
+    if action == "delete":
+        ...  # e.g. cliphist delete payload["id"]; invalidate caches
+        return True
+    return False
+```
+
+Semantics:
+
+- Combo matching is case/space-insensitive (`Ctrl+D`); QML builds
+  combos as `Ctrl+Alt+Shift+Meta+<key>` from modifiers + key name.
+- App results and plugins without bindings: keys behave as before.
+- Handled (`True`): overlay stays open, results are re-queried,
+  selection index is preserved (clamped to the new list).
+- Unhandled/exception: logged, key falls through, overlay unaffected.
+- Advertise bindings in result subtitles so they're discoverable
+  (Clipboard: `Ctrl+D: delete`).
 
 ---
 
@@ -519,6 +560,10 @@ watcher of its own:
 - **`clear_cache()`** runs `cliphist wipe` — a *total* history
   wipe, not just what this plugin saw — and returns the DB size
   freed for the `neo-search clear-cache` summary.
+- **Ctrl+D deletes** the selected entry (`cliphist delete` with the
+  id on stdin — an id *argument* is silently ignored by cliphist;
+  manifest `keybindings` + `handle_action`, §7b); the list refreshes
+  in place with the selection preserved.
 
 ## 10. Testing a plugin
 

@@ -4,7 +4,10 @@
   "version": "1.0.0",
   "api": 1,
   "enabled": true,
-  "description": "Search your clipboard history via cliphist (optional dependency: cliphist must be installed and its watcher service running — without it this plugin is dormant). Type clip/cp <words> or just clip/cp for recent entries. Enter copies the full entry back to the clipboard, Alt+Enter copies the preview line. Text entries only.",
+  "description": "Search your clipboard history via cliphist (optional dependency: cliphist must be installed and its watcher service running — without it this plugin is dormant). Type clip/cp <words> or just clip/cp for recent entries. Enter copies the full entry back to the clipboard, Alt+Enter copies the preview line, Ctrl+D deletes the entry. Text entries only.",
+  "keybindings": {
+    "delete": "Ctrl+D"
+  },
   "icon": "clipboard.svg",
   "searchBarIcon": "clipboard.svg",
   "showWhen": "always"

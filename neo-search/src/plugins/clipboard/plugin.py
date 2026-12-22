@@ -105,7 +105,7 @@ def search(query: str, ctx: dict) -> list[dict]:
         results.append(
             {
                 "title": preview,
-                "subtitle": "Clipboard · Enter: copy entry · Alt+Enter: copy preview",
+                "subtitle": "Clipboard · Enter: copy entry · Alt+Enter: copy preview · Ctrl+D: delete",
                 "icon": "clipboard.svg",
                 "payload": {"id": entry_id, "preview": preview},
             }
@@ -160,6 +160,41 @@ def activate(payload: dict, ctx: dict, secondary: bool = False) -> None:
     if decoded.returncode == 0 and decoded.stdout:
         _copy_bytes(decoded.stdout)
         logger.info("Copied clipboard entry #%d to clipboard", entry_id)
+
+
+def handle_action(action: str, payload: dict, ctx: dict) -> bool:
+    """Plugin keybinding hook (see plugin.json "keybindings")."""
+    if action != "delete":
+        return False
+    entry_id = payload.get("id")
+    if not isinstance(entry_id, int) or isinstance(entry_id, bool):
+        return False
+    binary = _cliphist()
+    if not binary:
+        return False
+    try:
+        # cliphist delete reads the entry id from stdin (an id
+        # argument is silently ignored and exits 0).
+        result = subprocess.run(
+            [binary, "delete"],
+            input=f"{entry_id}\n".encode(),
+            timeout=3,
+            check=False,
+            capture_output=True,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        logger.warning("cliphist delete failed: %s", exc)
+        return False
+    if result.returncode != 0:
+        logger.warning(
+            "cliphist delete #%d failed (rc=%d)", entry_id, result.returncode
+        )
+        return False
+    global _LIST_CACHE, _LIST_AT
+    _LIST_CACHE = []
+    _LIST_AT = 0.0
+    logger.info("Deleted clipboard entry #%d", entry_id)
+    return True
 
 
 def clear_cache() -> int:

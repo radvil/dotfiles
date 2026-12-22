@@ -739,6 +739,54 @@ def _load_daemon_classes():
             self._visible = False
             self.visibilityChanged.emit(False)
 
+        @pyqtSlot("QVariantMap", str, result="QString")
+        def keybindingAction(self, result: dict, combo: str) -> str:
+            """Action bound to `combo` by the result's plugin, or ""."""
+            if result.get("kind") != "plugin":
+                return ""
+            plugin = self.plugins.get(result.get("plugin", ""))
+            if plugin is None:
+                return ""
+            bindings = plugin["manifest"].get("keybindings")
+            if not isinstance(bindings, dict):
+                return ""
+            wanted = combo.lower().replace(" ", "")
+            for action, bound in bindings.items():
+                if isinstance(bound, str) and bound.lower().replace(" ", "") == wanted:
+                    return str(action)
+            return ""
+
+        @pyqtSlot("QVariantMap", str, result="bool")
+        def activateAction(self, result: dict, action: str) -> bool:
+            """Run a plugin's optional handle_action hook (synchronous:
+            QML refreshes results right after, so hooks must be fast).
+            Returns True if handled — overlay stays open in that case.
+            """
+            if result.get("kind") != "plugin":
+                return False
+            plugin = self.plugins.get(result.get("plugin", ""))
+            if plugin is None:
+                return False
+            hook = getattr(plugin["module"], "handle_action", None)
+            if not callable(hook):
+                return False
+            manifest = plugin["manifest"]
+            ctx = {
+                "action": action,
+                "options": manifest.get("options") or {},
+                "config": _plugin_config_section(self.config, manifest["id"]),
+            }
+            try:
+                return bool(hook(action, result.get("payload") or {}, ctx))
+            except Exception as exc:  # noqa: BLE001 - isolate plugins
+                logger.warning(
+                    "Plugin %s handle_action(%s) failed: %s",
+                    manifest["id"],
+                    action,
+                    exc,
+                )
+                return False
+
     return ThemeIconProvider, Backend
 
 

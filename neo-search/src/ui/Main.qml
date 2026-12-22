@@ -142,6 +142,67 @@ Window {
         }
     }
 
+    // QML has no Qt.keyToString (that is a C++ QKeySequence helper):
+    // build "Ctrl+Alt+Shift+Meta+<key>" ourselves. Returns "" for keys
+    // without a name, so they can never match a plugin binding.
+    function keyCombo(modifiers, key) {
+        let name = ""
+        if (key >= Qt.Key_A && key <= Qt.Key_Z)
+            name = String.fromCharCode(key)
+        else if (key >= Qt.Key_0 && key <= Qt.Key_9)
+            name = String.fromCharCode(key)
+        else if (key === Qt.Key_Space)
+            name = "Space"
+        else if (key === Qt.Key_Escape)
+            name = "Escape"
+        else if (key === Qt.Key_Return || key === Qt.Key_Enter)
+            name = "Return"
+        else if (key === Qt.Key_Backspace)
+            name = "Backspace"
+        else if (key === Qt.Key_Delete)
+            name = "Delete"
+        else if (key === Qt.Key_Down)
+            name = "Down"
+        else if (key === Qt.Key_Up)
+            name = "Up"
+        else if (key === Qt.Key_Left)
+            name = "Left"
+        else if (key === Qt.Key_Right)
+            name = "Right"
+        else if (key === Qt.Key_BracketLeft)
+            name = "["
+        else if (key === Qt.Key_BracketRight)
+            name = "]"
+        if (name === "")
+            return ""
+        const parts = []
+        if ((modifiers & Qt.ControlModifier) !== 0) parts.push("Ctrl")
+        if ((modifiers & Qt.AltModifier) !== 0) parts.push("Alt")
+        if ((modifiers & Qt.ShiftModifier) !== 0) parts.push("Shift")
+        if ((modifiers & Qt.MetaModifier) !== 0) parts.push("Meta")
+        parts.push(name)
+        return parts.join("+")
+    }
+
+    // After a plugin-handled custom action (e.g. delete): re-query
+    // and keep the selection index (clamped), overlay stays open.
+    function refreshResultsPreservingSelection() {
+        const idx = root.selectedIndex
+        const nextResults = backend.search(queryInput.text)
+        root.results = nextResults
+        if (nextResults.length === 0) {
+            root.selectedIndex = 0
+            root.dropdownShown = false
+            resultsPanel.opacity = 0
+            resultsPanel.y = root.resultsY + root.slideOffset
+        } else {
+            root.selectedIndex = Math.min(idx, nextResults.length - 1)
+            root.dropdownShown = true
+            resultsPanel.opacity = 1
+            resultsPanel.y = root.resultsY
+        }
+    }
+
     Connections {
         target: backend
         function onPaletteChanged() {
@@ -324,7 +385,17 @@ Window {
                     Keys.onPressed: (event) => {
                         const ctrl = (event.modifiers & Qt.ControlModifier) !== 0
 
-                        if (event.key === Qt.Key_Escape || (ctrl && event.key === Qt.Key_BracketLeft)) {
+                        // Per-plugin keybindings (e.g. clipboard Ctrl+D
+                        // delete): only for the selected result's plugin.
+                        const combo = root.keyCombo(event.modifiers, event.key)
+                        const pluginAction = (combo !== "" && root.results.length > 0)
+                            ? backend.keybindingAction(root.results[root.selectedIndex], combo) : ""
+
+                        if (pluginAction) {
+                            if (backend.activateAction(root.results[root.selectedIndex], pluginAction))
+                                root.refreshResultsPreservingSelection()
+                            event.accepted = true
+                        } else if (event.key === Qt.Key_Escape || (ctrl && event.key === Qt.Key_BracketLeft)) {
                             hideDebounce.stop()
                             root.visible = false
                             root.resetToEmpty()
