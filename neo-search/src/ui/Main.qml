@@ -29,8 +29,21 @@ Window {
         ? 0
         : Math.min(maxListHeight, visibleRowCount * rowHeight + Math.max(0, visibleRowCount - 1) * rowSpacing + listPad)
 
+    readonly property int listGap: Math.round(16 * uiScale)
+    readonly property int bottomPad: Math.round(24 * uiScale)
+
+    // Fixed window geometry: height never changes while searching, so
+    // the compositor cannot reposition the window and the search pill
+    // stays put. Result-count animation happens inside resultsPanel.
+    readonly property int contentHeight: searchAnchorY + searchHeight + panelPad * 2
+        + maxListHeight + bottomPad
+
     width: Math.round(960 * uiScale)
-    height: searchAnchorY + searchHeight + panelPad * 2 + maxListHeight + Math.round(24 * uiScale)
+    height: contentHeight
+    // Pin top-center (honored on X11; Wayland may ignore, where the
+    // constant size above still guarantees no repositioning).
+    x: Math.round((screenW - width) / 2)
+    y: 0
     visible: false
     flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool
     color: "transparent"
@@ -40,7 +53,7 @@ Window {
     property int selectedIndex: 0
     property bool dropdownShown: false
 
-    readonly property int panelBaseY: searchPanel.y + searchPanel.height + Math.round(16 * uiScale)
+    readonly property int panelBaseY: searchPanel.y + searchPanel.height + listGap
     readonly property int slideOffset: Math.round(18 * uiScale)
 
     // Palette roles
@@ -112,6 +125,9 @@ Window {
             if (vis) {
                 root.refreshTheme()
                 root.resetToEmpty()
+                content.opacity = 0
+                content.scale = 0.97
+                entranceAnim.restart()
                 queryInput.forceActiveFocus()
             } else {
                 hideDebounce.stop()
@@ -149,6 +165,34 @@ Window {
         }
     }
 
+    // Entrance: quick fade + slight scale-up from the top anchor.
+    ParallelAnimation {
+        id: entranceAnim
+
+        NumberAnimation {
+            target: content
+            property: "opacity"
+            from: 0
+            to: 1
+            duration: 160
+            easing.type: Easing.OutCubic
+        }
+
+        NumberAnimation {
+            target: content
+            property: "scale"
+            from: 0.97
+            to: 1.0
+            duration: 220
+            easing.type: Easing.OutCubic
+        }
+    }
+
+    Item {
+        id: content
+        anchors.fill: parent
+        transformOrigin: Item.Top
+
     // Search card/panel behind the full-pill search bar (equal block & inline padding)
     Rectangle {
         id: searchPanel
@@ -169,6 +213,20 @@ Window {
             border.color: queryInput.activeFocus ? root.accentColor : root.borderColor
             border.width: queryInput.activeFocus ? 3 : 2
 
+            Behavior on border.color {
+                ColorAnimation {
+                    duration: 150
+                    easing.type: Easing.OutCubic
+                }
+            }
+
+            Behavior on border.width {
+                NumberAnimation {
+                    duration: 150
+                    easing.type: Easing.OutCubic
+                }
+            }
+
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: Math.round(32 * root.uiScale)
@@ -179,6 +237,13 @@ Window {
                     text: "⌕"
                     color: queryInput.activeFocus ? root.accentColor : root.mutedColor
                     font.pixelSize: Math.round(56 * root.uiScale)
+
+                    Behavior on color {
+                        ColorAnimation {
+                            duration: 150
+                            easing.type: Easing.OutCubic
+                        }
+                    }
                 }
 
                 TextField {
@@ -228,11 +293,19 @@ Window {
                 }
 
                 Rectangle {
-                    visible: queryInput.text.length > 0
+                    opacity: queryInput.text.length > 0 ? 1 : 0
+                    visible: opacity > 0
                     width: Math.round(48 * root.uiScale)
                     height: Math.round(48 * root.uiScale)
                     radius: Math.round(24 * root.uiScale)
                     color: clearArea.containsMouse ? root.itemHoverBg : "transparent"
+
+                    Behavior on opacity {
+                        NumberAnimation {
+                            duration: 120
+                            easing.type: Easing.OutCubic
+                        }
+                    }
 
                     Text {
                         anchors.centerIn: parent
@@ -244,6 +317,7 @@ Window {
                     MouseArea {
                         id: clearArea
                         anchors.fill: parent
+                        enabled: queryInput.text.length > 0
                         hoverEnabled: true
                         onClicked: {
                             root.resetToEmpty()
@@ -267,6 +341,13 @@ Window {
         radius: root.searchRadius
         color: root.panelBg
         clip: true
+
+        Behavior on height {
+            NumberAnimation {
+                duration: 180
+                easing.type: Easing.OutCubic
+            }
+        }
 
         ParallelAnimation {
             id: dropdownReveal
@@ -381,5 +462,6 @@ Window {
                 }
             }
         }
+    }
     }
 }
