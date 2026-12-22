@@ -2,5 +2,10 @@
   "followSystem": true,
   "activeColorscheme": "tokyonight",
   "bufferTimeoutMs": 2000,
-  "maxResults": 12
+  "maxResults": 12,
+  "plugins": {
+    "google": {
+      "enabled": true
+    }
+  }
 }

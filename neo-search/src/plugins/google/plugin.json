@@ -1,0 +1,13 @@
+{
+  "id": "google",
+  "name": "Google Search",
+  "version": "1.0.0",
+  "api": 1,
+  "enabled": true,
+  "description": "Search Google in the default browser. Enter opens a normal window, Alt+Enter opens a private window. Shown when no app matches (set showWhen to \"always\" to always list it after app results).",
+  "icon": "google.svg",
+  "showWhen": "always",
+  "options": {
+    "url": "https://www.google.com/search?q={query}"
+  }
+}

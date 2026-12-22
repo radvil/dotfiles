@@ -1,0 +1,333 @@
+# neo-search plugin specification
+
+How search *sources* plug into neo-search: `.desktop` app indexing is
+built in; everything else (web search, file search, calculations, …)
+is a **plugin**. This document is the complete contract: requirements,
+the manifest format, the Python API, result/activation semantics, and
+the reference plugin (Google Search).
+
+---
+
+## 1. Requirements
+
+### Functional
+
+| # | Requirement |
+|---|---|
+| R1 | Plugins are discovered at daemon start (and on `reload_config`) from `src/plugins/<id>/` directories — no registry edits, no restart of the machine. |
+| R2 | A plugin is plugged in/out by adding/removing its directory. Removing the directory fully removes the plugin on next reload. |
+| R3 | Each plugin declares metadata in `plugin.json` (id, name, version, api level, icon, visibility, options). The directory contains `plugin.py` plus optional assets (e.g. an icon). |
+| R4 | Plugins contribute results to the same list as apps, after app results. The user selects with ↑/↓ and activates with Enter (primary) or Alt+Enter (secondary). |
+| R5 | A plugin can opt into “only when nothing else matched” visibility (`showWhen: "no_results"`) or always-visible results (`"always"`), per plugin, in its manifest. |
+| R6 | Plugins can be enabled/disabled without code changes: manifest `enabled` as the shipped default, overridden per-user in `config.json` under `plugins.<id>.enabled`. |
+| R7 | Activation is dispatched by result kind: apps launch their `Exec`; plugin results call the owning plugin’s `activate()` with the result payload and a primary/secondary flag. |
+| R8 | Results carry an icon. Resolution order: result icon → plugin manifest icon → theme fallback (`application-x-executable`, `image-missing`). Relative icon filenames resolve inside the plugin directory (shipped assets such as `google.svg`). |
+
+### Non-functional / safety
+
+| # | Requirement |
+|---|---|
+| R9 | **Isolation:** a plugin that fails to import, has a bad manifest, throws in `search()`/`activate()`, or returns malformed results is skipped/logged — it must never crash the daemon or block other results. |
+| R10 | **No shell:** activation must use argv arrays (`subprocess.Popen([...])`), never string-formatted shell commands. Queries are data, never code. |
+| R11 | **Non-blocking:** `search()` runs on the UI query path (return promptly, no network waits); `activate()` runs on a daemon thread — it may launch processes but must not block the overlay. |
+| R12 | **Validation:** the daemon validates every plugin result (title required, types coerced, payload must be a JSON-shaped dict) before it reaches QML. |
+| R13 | **Logging:** plugin lifecycle problems go through `logging` (`neo-search.plugin.*`), never `print` to stdout. |
+
+---
+
+## 2. Architecture
+
+```
+~/.local/bin/neo-search ──symlink──▶ src/neo-search        (daemon + CLI)
+                                        │
+              ┌─────────────────────────┼──────────────────────────┐
+              │ load_plugins(cfg)       │ _load_desktop_apps()     │ builtin
+              ▼                         ▼                          ▼
+        src/plugins/*/            /usr/share/applications   QML overlay
+        plugin.json+plugin.py     ~/.local/share/...        (ui/Main.qml)
+              │                         │                          ▲
+              └──────────┬──────────────┘                          │
+                         ▼                                         │
+              Backend.search(query) ──▶ unified result list ───────┘
+                         │            (apps first, plugins after)
+              Backend.launchResult(result, secondary)
+                    │                       │
+              kind == "app"            kind == "plugin"
+                    │                       │
+              Popen(exec argv)       plugin.activate(payload, ctx, secondary)
+                                            │ (daemon thread)
+                                    e.g. Google: Popen([browser, url])
+```
+
+Key points:
+
+- Discovery/validation/normalization live **outside** the Qt classes
+  (`load_plugins()`, `_normalize_plugin_result()` at module level), so
+  they are testable (and usable) without PyQt6 — consistent with the
+  lazy-Qt CLI design.
+- `Backend.search()` merges; `Backend.launchResult(result, secondary)`
+  is the single activation entry point used by Enter, Alt+Enter,
+  mouse click, and the buffered-keystroke `Return` submit path.
+- Plugin code is loaded with `importlib` from its file path under a
+  private module name (`neo_search_plugin_<id>`). Plugins are trusted
+  local code (same repo), but are still crash-isolated per R9.
+
+---
+
+## 3. Directory layout
+
+```
+src/plugins/
+  google/                  <- one directory per plugin; dir name == manifest "id"
+    plugin.json            <- manifest (required)
+    plugin.py              <- search() + activate() (required)
+    google.svg             <- optional assets, referenced relatively
+  <another-plugin>/
+    plugin.json
+    plugin.py
+```
+
+Plug in: create the directory → `neo-search set-colorscheme <x>` (or
+any `reload_config` IPC) or restart the daemon → plugin is live.
+Plug out: delete the directory → reload → plugin is gone. No other
+file needs editing.
+
+---
+
+## 4. Manifest (`plugin.json`)
+
+| Field | Type | Required | Default | Meaning |
+|---|---|---|---|---|
+| `id` | string | yes | — | Must equal the directory name (`[a-z0-9_-]+` recommended). Used for config overrides and result routing. |
+| `name` | string | yes | — | Human-readable name (logging/docs). |
+| `version` | string | no | `"0.0.0"` | Plugin's own version, informational. |
+| `api` | integer | no | `1` | Plugin API level. Daemon `PLUGIN_API = 1`; mismatches are skipped with a warning. Bump only on breaking contract changes. |
+| `enabled` | boolean | no | `true` | Shipped default. Overridden by `config.json` `plugins.<id>.enabled`. |
+| `description` | string | no | `""` | One-line summary, shown in docs/diagnostics. |
+| `icon` | string | no | `""` | Default icon for this plugin's results: a theme icon name, an absolute path, or a path relative to the plugin directory (e.g. `"google.svg"`). |
+| `showWhen` | `"always"` \| `"no_results"` | no | `"always"` | `"always"`: results appended after app results. `"no_results"`: results only included when zero app results matched. |
+| `options` | object | no | `{}` | Plugin-specific settings, passed to `search()`/`activate()` as `ctx["options"]`. |
+
+Example:
+
+```json
+{
+  "id": "google",
+  "name": "Google Search",
+  "version": "1.0.0",
+  "api": 1,
+  "enabled": true,
+  "description": "Search Google in the default browser.",
+  "icon": "google.svg",
+  "showWhen": "no_results",
+  "options": { "url": "https://www.google.com/search?q={query}" }
+}
+```
+
+### User overrides (`src/config.json`)
+
+```json
+"plugins": {
+  "google": { "enabled": false }
+}
+```
+
+`enabled` here wins over the manifest. The whole `plugins` section is
+optional. Invalid shapes are coerced to `{}` by config validation.
+
+---
+
+## 5. Python API (`plugin.py`)
+
+A plugin module **must** define two callables; modules missing either
+are skipped at load time.
+
+### `search(query, ctx) -> list[dict]`
+
+Called on every keystroke (query already lower-cased/stripped by the
+daemon for matching; plugins receive the same `q`).
+
+- `query: str` — the current query text.
+- `ctx: dict` — `{"query": str, "options": dict, "config": dict}`
+  (`config` = this plugin's `config.json` section, `{}` if absent).
+- Returns a list of result dicts (schema in §6). Return `[]` for no
+  results (including empty query). Must return promptly (R11) —
+  synchronous network calls are not acceptable here.
+
+### `activate(payload, ctx, secondary=False) -> None`
+
+Called when the user activates one of this plugin's results.
+
+- `payload: dict` — the exact dict this plugin returned for that
+  result (round-tripped through QML; keep it JSON-shaped: str/int/
+  bool/list/dict only).
+- `ctx: dict` — `{"secondary": bool, "options": dict, "config": dict}`.
+- `secondary: bool` — `False` for Enter/click, `True` for Alt+Enter.
+  Plugins decide what secondary means (e.g. private browsing);
+  plugins without a secondary meaning should treat it as primary.
+- Runs on a daemon thread (the daemon wraps the call). Still: launch
+  processes and return; do not block. Exceptions are caught and
+  logged by the daemon — but prefer handling expected errors locally
+  with a warning log.
+
+### Minimal example
+
+```python
+# src/plugins/calculator/plugin.py
+import math
+
+def search(query, ctx):
+    try:
+        value = eval(query, {"__builtins__": {}}, {"sqrt": math.sqrt})  # demo only!
+    except Exception:
+        return []
+    return [{
+        "title": f"= {value}",
+        "subtitle": "Calculator · Enter: copy result",
+        "payload": {"value": str(value)},
+    }]
+
+def activate(payload, ctx, secondary=False):
+    ...  # e.g. copy payload["value"] to the clipboard
+```
+
+(Never ship the `eval` above in a real plugin — parse/validate input
+yourself; see §8.)
+
+---
+
+## 6. Result schema
+
+Plugins return dicts; the daemon normalizes/validates them
+(`_normalize_plugin_result`) before QML ever sees them:
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `title` | string | **yes** | Primary line. Missing/blank → result dropped. |
+| `subtitle` | string | no | Secondary line (default `""`). Apps use their `Exec` here. |
+| `icon` | string | no | Theme icon name, absolute path, or plugin-relative asset path (resolved to absolute by the daemon). Falls back to manifest `icon`, then the generic theme fallback. |
+| `payload` | object | no | Opaque JSON-shaped data handed back to `activate()` (default `{}`). |
+
+Daemon-added fields (plugins must not set these):
+
+| Field | Meaning |
+|---|---|
+| `kind` | `"app"` or `"plugin"` |
+| `plugin` | Owning plugin id (`""` for apps) |
+
+### Ordering & merging (daemon rules)
+
+1. App results first, in the existing relevance order
+   (prefix > substring-in-name > substring-in-exec), capped at
+   `maxResults`.
+2. Then plugin results, in plugin discovery order (directory name),
+   each plugin's results in the order it returned them.
+3. `showWhen: "no_results"` plugins are skipped entirely when step 1
+   produced ≥1 result. With zero app matches they appear as the
+   only results — the Spotlight-style web fallback.
+4. Empty query → no results at all (apps or plugins).
+
+---
+
+## 7. Activation semantics
+
+| Input | Target | Dispatch |
+|---|---|---|
+| Enter / click | app result | launch `payload.exec` (argv, no shell) |
+| Enter / click | plugin result | `activate(payload, ctx, secondary=False)` |
+| **Alt+Enter** | app result | same as Enter (apps ignore secondary) |
+| **Alt+Enter** | plugin result | `activate(payload, ctx, secondary=True)` |
+| Buffered `Return` keystroke (type-ahead flow) | first result | same as Enter on result[0] |
+
+The overlay hides after any activation, as before.
+
+---
+
+## 8. Security & robustness rules for plugin authors
+
+1. Never build shell strings from the query. Use argv arrays.
+2. URL-encode user text (`urllib.parse.quote_plus`) before embedding
+   in URLs.
+3. Treat `payload` as untrusted on the way back in — re-validate
+   types before use (the daemon guarantees dict shape, not content).
+4. No network access in `search()`; if a future async API lands, it
+   will be a new `api` level.
+5. Catch your own expected errors and log them
+   (`logger.warning(...)`); the daemon's catch-all is a safety net,
+   not flow control.
+6. Keep assets inside your plugin directory; reference them by
+   relative path from the manifest/results.
+
+---
+
+## 9. Reference plugin: Google Search
+
+`src/plugins/google/` — the example every plugin author should copy.
+
+**Behaviour matrix**
+
+| Query state | Result list | Enter | Alt+Enter |
+|---|---|---|---|
+| Apps match | apps only (`showWhen: "no_results"`) | launch app | launch app |
+| No app matches | single “Search Google for "…"” result with the Google icon | open `https://www.google.com/search?q=<query>` in default browser | same URL, private/incognito window |
+
+Set `"showWhen": "always"` in its manifest to instead always append
+the Google result after app results.
+
+**Details**
+
+- Title: `Search Google for "<query>"`; subtitle advertises both
+  modes; icon: shipped `google.svg` (segmented-ring “G”), resolved
+  relative to the plugin directory. (QML percent-encodes icon ids, so
+  the image provider percent-decodes before resolving — absolute
+  asset paths arrive as `%2F…` and are decoded back.)
+- Query is `quote_plus`-encoded. URL template configurable via
+  manifest `options.url` (`{query}` placeholder) — swap in another
+  engine (e.g. DuckDuckGo) without code changes.
+- Empty/whitespace query → no result.
+
+**Default-browser detection** (in order):
+
+1. `$BROWSER` (first shell-words; `%`-field tokens stripped).
+2. `xdg-settings get default-web-browser` → `.desktop` file under the
+   XDG application dirs → its `Exec` argv (`%u/%U/%f/%F` tokens
+   stripped, URL appended as the final argument).
+3. `xdg-open <url>`.
+
+**Private flag mapping** (by executable basename):
+
+| Browser | Flag |
+|---|---|
+| Firefox, LibreWolf, Zen, Waterfox | `-private` |
+| Chromium, Google Chrome, Brave, Vivaldi, Edge | `--incognito` |
+| anything else | unsupported → log a warning, open normally |
+
+---
+
+## 10. Testing a plugin
+
+1. `python3 -m py_compile src/neo-search src/plugins/<id>/plugin.py`
+2. `pyright src/neo-search` and `ruff check src/neo-search` stay clean.
+3. Restart/reload the daemon (`systemctl --user restart neo-search.service`
+   or trigger `reload_config`), open the overlay, type a query with
+   and without app matches; try Enter and Alt+Enter.
+4. Break it on purpose once (bad manifest, exception in `search`)
+   and confirm the daemon logs a warning and keeps working.
+
+## 11. Troubleshooting
+
+| Symptom | Likely cause |
+|---|---|
+| Plugin results never appear | `enabled: false` in manifest or config override; `showWhen: "no_results"` while apps match; `search()` returned `[]`. Check `journalctl --user -u neo-search.service` for “Skipping plugin …”. |
+| “Skipping plugin …” in journal | Manifest id ≠ directory name, `api` mismatch, import error, or missing `search`/`activate`. |
+| Icon missing (generic shown) | Relative asset not inside the plugin dir, or unreadable SVG/PNG. Theme names must exist in the icon theme. |
+| Alt+Enter opens normal window | Default browser detection found an unknown browser for private flags (see §9 log warning), or `$BROWSER` points at a wrapper script whose name hides the real browser. |
+
+## 12. Roadmap (intentionally out of scope for API 1)
+
+- User plugin directory (`~/.config/neo-search/plugins/`) in addition
+  to the repo-bundled ones.
+- Async/streaming `search()` for network-backed plugins.
+- Per-result scores to interleave plugin results with apps instead
+  of strict append-after-apps ordering.
+- A `neo-search plugins` CLI to list/load/unload at runtime.

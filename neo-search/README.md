@@ -120,6 +120,15 @@ Add a new theme by dropping another `<name>.json` file into `colorschemes/`.
 
 ---
 
+## Plugins
+
+Search sources beyond apps plug in as directories under `src/plugins/<name>/`
+(`plugin.json` manifest + `plugin.py` with `search()`/`activate()`). Drop a
+directory in or out and reload — no other changes needed. The bundled
+**Google Search** plugin (`src/plugins/google/`) is the reference example:
+when no app matches it offers a Google search (Enter = default browser,
+Alt+Enter = private window). Full specification: [`docs/plugin.md`](docs/plugin.md).
+
 ## CLI Commands
 
 | Command | Description |

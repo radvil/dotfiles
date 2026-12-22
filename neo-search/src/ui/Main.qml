@@ -123,7 +123,7 @@ Window {
             queryInput.cursorPosition = text.length
             root.syncResults(backend.search(text))
             if (submit && root.results.length > 0) {
-                backend.launch(root.results[0].exec)
+                backend.launchResult(root.results[0], false)
             }
         }
     }
@@ -207,7 +207,7 @@ Window {
                             event.accepted = true
                         } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                             if (root.results.length > 0)
-                                backend.launch(root.results[root.selectedIndex].exec)
+                                backend.launchResult(root.results[root.selectedIndex], (event.modifiers & Qt.AltModifier) !== 0)
                             event.accepted = true
                         } else if (event.key === Qt.Key_Down || (ctrl && event.key === Qt.Key_N)) {
                             if (root.results.length > 0)
@@ -334,7 +334,7 @@ Window {
                         Text {
                             anchors.centerIn: parent
                             visible: appIcon.status !== Image.Ready
-                            text: (modelData.name || "?").slice(0, 1).toUpperCase()
+                            text: (modelData.title || "?").slice(0, 1).toUpperCase()
                             color: root.accentColor
                             font.pixelSize: Math.round(26 * root.uiScale)
                             font.bold: true
@@ -346,7 +346,7 @@ Window {
                         spacing: 2
 
                         Text {
-                            text: modelData.name
+                            text: modelData.title
                             color: isSelected ? root.fgColor : root.mutedColor
                             font.pixelSize: Math.round(28 * root.uiScale)
                             font.weight: Font.Medium
@@ -355,7 +355,7 @@ Window {
                         }
 
                         Text {
-                            text: modelData.exec
+                            text: modelData.subtitle
                             color: root.mutedColor
                             font.pixelSize: Math.round(16 * root.uiScale)
                             font.italic: true
@@ -377,7 +377,7 @@ Window {
                     anchors.fill: parent
                     hoverEnabled: true
                     onEntered: root.selectedIndex = index
-                    onClicked: backend.launch(modelData.exec)
+                    onClicked: backend.launchResult(modelData, false)
                 }
             }
         }
