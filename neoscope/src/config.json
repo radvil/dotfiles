@@ -1,6 +1,6 @@
 {
   "followSystem": false,
-  "activeColorscheme": "solarized-glass",
+  "activeColorscheme": "tokyonight",
   "bufferTimeoutMs": 2000,
   "maxResults": 12,
   "searchPosition": "center",
