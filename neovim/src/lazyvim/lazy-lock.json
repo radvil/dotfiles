@@ -1,6 +1,7 @@
 {
   "LazyVim": { "branch": "main", "commit": "855de2264b7522ee0946c75127acc2ddca674e1b" },
   "SchemaStore.nvim": { "branch": "main", "commit": "1d0f91de33e3c508cd872129332704a4201d262c" },
+  "Wkwk.Lovi": { "branch": "main", "commit": "0aeaac3f6956e62d77aefbf68c96f2e7300e4e47" },
   "Wkwk.NgNav": { "branch": "main", "commit": "060fc912e0ed5676a8abd8c130589078cc852e22" },
   "animation.nvim": { "branch": "main", "commit": "fb77091ab72ec9971aee0562e7081182527aaa6a" },
   "backend-tmux": { "branch": "master", "commit": "9e9e6aa9b3eb7a8d3896a993611622ac97abff52" },

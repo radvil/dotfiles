@@ -8,7 +8,7 @@ all of my git modules & configs
 deno task install --source ../dotfiles git
 ```
 
-packages: `git delta lazygit` (nobara via the atim copr, cachyos via pacman)
+packages: `git lazygit` (nobara via the atim copr, cachyos via pacman)
 
 | Source | Destination |
 |---|---|
@@ -18,7 +18,6 @@ packages: `git delta lazygit` (nobara via the atim copr, cachyos via pacman)
 
 ## what's in the config
 
-- delta as pager, decorations on, line numbers, nord syntax theme, side-by-side off because i like seeing the whole diff
 - default branch `main`, my name/email — yeah it's committed, it's not a secret lol
 - `lg` = lazygit, and inside tmux `lg --popup` opens it as a tmux popup instead of taking over the pane
 

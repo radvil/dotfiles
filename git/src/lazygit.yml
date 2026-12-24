@@ -17,8 +17,6 @@ gui:
       - blue
     selectedLineBgColor:
       - blue # set to `default` to have no background colour
-    selectedRangeBgColor:
-      - blue
     cherryPickedCommitBgColor:
       - cyan
     cherryPickedCommitFgColor:
@@ -42,42 +40,6 @@ gui:
   splitDiff: "auto" # one of 'auto' | 'always'
   skipRewordInEditorWarning: false # for skipping the confirmation before launching the reword editor
   border: "single" # one of 'single' | 'double' | 'rounded' | 'hidden'
-git:
-  diffRenderers:
-    - colorArg: always
-      command: delta --dark --paging=never
-      useConfig: false # If true, lazygit will use whatever pager is specified in $GIT_PAGER, $PAGER, or your git config.
-  commit:
-    signOff: false
-    verbose: default # one of 'default' | 'always' | 'never'
-  merging:
-    # only applicable to unix users
-    manualCommit: false
-    # extra args passed to `git merge`, e.g. --no-ff
-    args: ""
-  log:
-    # one of date-order, author-date-order, topo-order or default.
-    # topo-order makes it easier to read the git log graph, but commits may not
-    # appear chronologically. See https://git-scm.com/docs/git-log#_commit_ordering
-    order: "topo-order"
-    # one of always, never, when-maximised
-    # this determines whether the git graph is rendered in the commits panel
-    showGraph: "when-maximised"
-    # displays the whole git graph by default in the commits panel (equivalent to passing the `--all` argument to `git log`)
-    showWholeGraph: false
-  skipHookPrefix: WIP
-  autoFetch: true
-  autoRefresh: true
-  branchLogCmd: "git log --graph --color=always --abbrev-commit --decorate --date=relative --pretty=medium --oneline {{branchName}} --"
-  overrideGpg: false # prevents lazygit from spawning a separate process when using GPG
-  disableForcePushing: false
-  parseEmoji: false
-  diffContextSize: 3 # how many lines of context are shown around a change in diffs
-  allBranchesLogCmds:
-    - git log --graph --all --color=always --abbrev-commit --decorate --date=relative  --pretty=medium
-os:
-  editCommandTemplate: ""
-  openCommand: ""
 refresher:
   refreshInterval: 10 # File/submodule refresh interval in seconds. Auto-refresh can be disabled via option 'git.autoRefresh'.
   fetchInterval: 60 # Re-fetch interval in seconds. Auto-fetch can be disabled via option 'git.autoFetch'.
@@ -93,7 +55,6 @@ keybinding:
     quit-alt1: "<c-c>" # alternative/alias of quit
     return: "<esc>" # return to previous menu, will quit if there's nowhere to return
     # When set to a printable character, this will work for returning from non-prompt panels
-    return-alt1: <disabled>
     quitWithoutChangingDirectory: "Q"
     togglePanel: "<tab>" # goto the next panel
     prevItem: "<up>" # go one line up
@@ -114,12 +75,10 @@ keybinding:
     nextMatch: "n"
     prevMatch: "N"
     optionMenu: <disabled> # show help menu
-    optionMenu-alt1: "?" # show help menu
     select: "<space>"
     goInto: "<enter>"
     openRecentRepos: "<c-r>"
     confirm: "<enter>"
-    confirm-alt1: "y"
     remove: "d"
     new: "n"
     edit: "e"
@@ -147,7 +106,6 @@ keybinding:
     diffingMenu-alt: "<c-e>" # deprecated
     copyToClipboard: "<c-o>"
     submitEditorText: "<enter>"
-    appendNewline: "<a-enter>"
     extrasMenu: "@"
     toggleWhitespaceInDiffView: "<c-w>"
     increaseContextInDiffView: "}"
@@ -198,11 +156,9 @@ keybinding:
     pickCommit: "p" # pick commit (when mid-rebase)
     revertCommit: "t"
     cherryPickCopy: "c"
-    cherryPickCopyRange: "C"
     pasteCommits: "v"
     tagCommit: "T"
     checkoutCommit: "<space>"
-    copyCommitMessageToClipboard: "<c-y>"
     openLogMenu: "<c-l>"
     viewBisectOptions: "b"
   stash:
@@ -211,8 +167,6 @@ keybinding:
   commitFiles:
     checkoutCommitFile: "c"
   main:
-    toggleDragSelect: "v"
-    toggleDragSelect-alt: "V"
     toggleSelectHunk: "a"
     pickBothHunks: "b"
   submodules:

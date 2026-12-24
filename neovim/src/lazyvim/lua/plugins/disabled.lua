@@ -2,7 +2,7 @@ local disabled_plugins = {
   -- "nvim-mini/mini.indentscope",
   -- "render-markdown.nvim",
   "RRethy/vim-illuminate",
-  "folke/which-key.nvim",
+  -- "folke/which-key.nvim",
   "folke/noice.nvim",
   "nvim-mini/mini.ai",
   "nvim-treesitter/nvim-treesitter-textobjects",

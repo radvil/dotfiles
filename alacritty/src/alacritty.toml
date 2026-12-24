@@ -17,7 +17,7 @@ style = "Regular"
 [window]
 dynamic_padding = false
 blur = true
-opacity = 0.88
+opacity = 0.81
 dimensions = { columns = 120, lines = 30 }
 # dimensions                = { columns = 230, lines = 48 }
 # padding                   = { x = 4, y = 4 }
@@ -67,6 +67,8 @@ blue = "#5d81ab"
 magenta = "#b18eab"
 cyan = "#A6C9E5"
 white = "#FBF1F5"
+
+# import = ["~/.config/alacritty/themes/lovi-arlecchino.toml"]
 
 [cursor.style]
 blinking = "Always"

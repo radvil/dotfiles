@@ -4,9 +4,9 @@
   "builds": {
     "nobara": [
       "sudo dnf copr enable atim/lazygit -y",
-      "sudo dnf install -y git delta lazygit",
+      "sudo dnf install -y git lazygit",
     ],
-    "cachyos": ["sudo pacman -S git git-delta lazygit --noconfirm"],
+    "cachyos": ["sudo pacman -S git lazygit --noconfirm"],
   },
   "configs": [
     {
