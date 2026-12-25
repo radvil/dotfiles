@@ -12,11 +12,16 @@ Defaults (registered in ``setup``):
   - Clear Cache         (direct: all plugin caches via daemon IPC,
                          which also rebuilds the app index)
 
-Two-step confirmation: activating a dangerous command only *arms* it
-(the overlay closes, as after any activation). Reopening ``/cmd``
-within the confirmation window surfaces a single confirm row carrying
-a one-time nonce; activating that row executes only when the nonce
-matches a live arm. For commands owned by other plugins the arm also
+Two-step confirmation: this plugin binds ``Return`` (manifest
+``keybindings.confirm`` -> ``handle_action``), so pressing Enter on a
+dangerous command only *arms* it and the overlay stays open, swapping
+the list to a single confirm row carrying a one-time nonce; pressing
+Enter again executes only when the nonce matches a live arm. While
+armed, ``/cmd`` shows only that confirm row; the arm (10s) survives the
+overlay being hidden/reopened (blur or toggle) within the window.
+(Mouse-click activation still goes through ``activate()`` and closes
+the overlay; reopening ``/cmd`` within the window shows the same
+confirm row.) For commands owned by other plugins the arm also
 registers a daemon-side token (``arm_command`` IPC) and the daemon's
 ``command`` handler refuses dangerous execution without it, so direct
 IPC/CLI invocation cannot bypass confirmation.
@@ -32,7 +37,7 @@ import time
 
 logger = logging.getLogger("neoscope.plugin.commandline")
 
-_CONFIRM_TTL_SECONDS = 15.0
+_CONFIRM_TTL_SECONDS = 10.0
 # Armed (awaiting confirmation) qualified ids -> (monotonic expiry,
 # one-time nonce, daemon arm token for foreign commands or "").
 _pending: dict[str, tuple[float, str, str]] = {}
@@ -180,10 +185,10 @@ def search(query: str, ctx: dict) -> list[dict]:
     _prune_pending()
     commands = _commands(ctx if isinstance(ctx, dict) else {})
 
-    # An armed dangerous command takes over the list as a confirm row.
+    # While armed, /cmd is confirm-only (regardless of filter text).
     for cmd in commands:
         armed = _pending.get(cmd["qualified"])
-        if armed is not None and _matches(cmd, needle):
+        if armed is not None:
             return [{
                 "title": f"Confirm: {cmd['title']}?",
                 "subtitle": f"Press Enter again to execute · {cmd['description']}",
@@ -217,46 +222,64 @@ def search(query: str, ctx: dict) -> list[dict]:
     return results
 
 
-def activate(payload: dict, ctx: dict, secondary: bool = False) -> None:
+def _run_payload(payload: dict) -> bool:
+    """Arm or execute the command in `payload`. True = handled (overlay
+    can stay open via handle_action); False = refused/no-op."""
     if not isinstance(payload, dict):
-        return
+        return False
     command_id = str(payload.get("id") or "")
     plugin_id = str(payload.get("plugin") or "")
     qualified = str(payload.get("command_id") or _qualified(command_id, plugin_id))
     if not command_id:
-        return
+        return False
 
+    own_default = plugin_id == "commandline" and command_id in _BY_ID
     arm_token = ""
     if payload.get("dangerous"):
         _prune_pending()
         if not payload.get("confirm"):
             nonce = secrets.token_hex(8)
-            if not (plugin_id == "commandline" and command_id in _BY_ID):
+            if not own_default:
                 resp = _send_ipc({"cmd": "arm_command", "name": qualified})
                 if not resp.get("ok"):
                     logger.warning("commandline: %s arm refused: %s", qualified, resp.get("error", "unknown error"))
-                    return
+                    return False
                 arm_token = str(resp.get("token") or "")
             _pending[qualified] = (
                 time.monotonic() + _CONFIRM_TTL_SECONDS,
                 nonce,
                 arm_token,
             )
-            logger.warning("commandline: %s armed; reopen /cmd and press Enter to confirm", qualified)
-            return
+            logger.warning("commandline: %s armed; press Enter again to confirm", qualified)
+            return True
         armed = _pending.get(qualified)
         if armed is None or str(payload.get("nonce") or "") != armed[1]:
             logger.warning("commandline: %s confirm refused (no live arm/nonce match)", qualified)
-            return
+            return False
         _pending.pop(qualified, None)
         arm_token = armed[2]
 
-    if plugin_id == "commandline" and command_id in _BY_ID:
+    if own_default:
         result = _execute_default(command_id)
     else:
         result = _send_ipc({"cmd": "command", "name": qualified, "args": {"confirm_token": arm_token}})
     if isinstance(result, dict) and result.get("ok") is False:
         logger.warning("commandline: %s failed: %s", qualified, result.get("error", "unknown error"))
+    return True
+
+
+def activate(payload: dict, ctx: dict, secondary: bool = False) -> None:
+    _run_payload(payload)
+
+
+def handle_action(action: str, payload: dict, ctx: dict) -> bool:
+    """Enter (manifest keybinding ``confirm``) without closing the overlay:
+    first press arms a dangerous command (list refreshes to the confirm
+    row), second press executes. Non-dangerous commands execute directly.
+    Returning True keeps the overlay open with refreshed results."""
+    if action != "confirm":
+        return False
+    return _run_payload(payload)
 
 
 def clear_cache() -> int:

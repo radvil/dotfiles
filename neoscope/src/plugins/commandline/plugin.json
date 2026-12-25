@@ -8,5 +8,6 @@
   "icon": "commandline.svg",
   "searchBarIcon": "commandline.svg",
   "showWhen": "always",
+  "keybindings": { "confirm": "Return" },
   "options": {}
 }

@@ -797,11 +797,15 @@ no arbitrary shell: the query only filters the registered-command list.
   Clear Cache (below). Power/lock outcomes depend on systemd/logind and
   polkit policy; failures are logged, never fatal.
 - **Confirmation (dangerous):** Reboot/Power Off are `dangerous=True`.
-  Activating one only *arms* it for a short window (the overlay closes,
-  as after any activation); reopening `/cmd` then shows a single
-  `Confirm: …?` row carrying a one-time nonce, and activating that row
-  executes only when the nonce matches a live arm. Arming expires
-  automatically. For commands owned by other plugins the arm also
+  Pressing Enter on one only *arms* it: this plugin binds `Return` via
+  manifest `keybindings` to `handle_action`, which keeps the overlay
+  open and refreshes the list to a single `Confirm: …?` row (one-time
+  nonce; while armed `/cmd` is confirm-only). Pressing Enter again
+  executes only when the nonce matches a live arm. The 10s arm survives
+  the overlay being hidden/reopened (blur or toggle) within the window;
+  mouse-click activation (`activate()`) arms and closes as usual, and
+  reopening `/cmd` within the window shows the same confirm row.
+  Arming expires automatically. For commands owned by other plugins the arm also
   registers a daemon-side token (`arm_command` IPC), and the daemon's
   `command` handler refuses dangerous execution without a valid,
   unexpired token — direct `neoscope command <name>` IPC/CLI invocation
