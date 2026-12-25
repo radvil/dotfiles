@@ -97,13 +97,13 @@ Rectangle {
 
         Rectangle {
             id: badgeChip
-            visible: !!(row.entry && (row.entry.badge || (row.entry.badges && row.entry.badges.length > 0)))
             property string badgeText: {
                 if (!row.entry) return ""
                 if (row.entry.badge) return String(row.entry.badge)
                 if (row.entry.badges && row.entry.badges.length > 0) return String(row.entry.badges[0])
                 return ""
             }
+            property color toneColor: tone === "muted" ? Theme.mutedColor : (tone === "neovim" ? "#7FBF5F" : (tone === "warning" ? "#E8A33D" : Theme.accentColor))
             property string tone: {
                 // Declared ui.row.badgeTone wins; unknown tones fall through
                 // toneColor to the accent color. Undeclared keeps the
@@ -114,7 +114,7 @@ Rectangle {
                 if (t === "neovim") return "neovim"
                 return "accent"
             }
-            property color toneColor: tone === "muted" ? Theme.mutedColor : (tone === "neovim" ? "#7FBF5F" : Theme.accentColor)
+            visible: !!(row.entry && (row.entry.badge || (row.entry.badges && row.entry.badges.length > 0)))
             radius: height / 2
             color: Theme.withAlpha(toneColor, 0.14)
             border.width: 1

@@ -8,7 +8,7 @@ through the daemon IPC ``command`` handler.
 
 Defaults (registered in ``setup``):
   - Reboot / Power Off  (dangerous: two-step Enter confirmation)
-  - Lock Screen         (direct)
+  - Lock Screen         (dangerous: two-step Enter confirmation)
   - Clear Cache         (direct: all plugin caches via daemon IPC,
                          which also rebuilds the app index)
 
@@ -49,7 +49,7 @@ _DEFAULT_COMMANDS = [
     {"id": "poweroff", "title": "Power Off", "description": "Shut down the system",
      "dangerous": True, "argv": ["systemctl", "poweroff"]},
     {"id": "lockscreen", "title": "Lock Screen", "description": "Lock the current session",
-     "dangerous": False, "argv": ["loginctl", "lock-session"]},
+     "dangerous": True, "argv": ["loginctl", "lock-session"]},
     {"id": "clear-cache", "title": "Clear Cache",
      "description": "Clear plugin caches and rebuild app index",
      "dangerous": False, "argv": None},
@@ -192,6 +192,8 @@ def search(query: str, ctx: dict) -> list[dict]:
             return [{
                 "title": f"Confirm: {cmd['title']}?",
                 "subtitle": f"Press Enter again to execute · {cmd['description']}",
+                "badges": ["⚠ Danger"],
+                "ui": {"row": {"badgeTone": "warning"}},
                 "payload": {
                     "command_id": cmd["qualified"],
                     "id": cmd["id"],
@@ -208,7 +210,7 @@ def search(query: str, ctx: dict) -> list[dict]:
             continue
         hint = "Enter: confirm needed" if cmd["dangerous"] else "Enter: run"
         owner = f" · {cmd['plugin']}" if cmd["plugin"] and cmd["plugin"] != "commandline" else ""
-        results.append({
+        result = {
             "title": cmd["title"],
             "subtitle": f"Command · {hint}{owner}",
             "payload": {
@@ -218,7 +220,11 @@ def search(query: str, ctx: dict) -> list[dict]:
                 "dangerous": cmd["dangerous"],
                 "confirm": False,
             },
-        })
+        }
+        if cmd["dangerous"]:
+            result["badges"] = ["⚠ Danger"]
+            result["ui"] = {"row": {"badgeTone": "warning"}}
+        results.append(result)
     return results
 
 

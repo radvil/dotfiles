@@ -796,7 +796,9 @@ no arbitrary shell: the query only filters the registered-command list.
   (`systemctl poweroff`), Lock Screen (`loginctl lock-session`),
   Clear Cache (below). Power/lock outcomes depend on systemd/logind and
   polkit policy; failures are logged, never fatal.
-- **Confirmation (dangerous):** Reboot/Power Off are `dangerous=True`.
+- **Confirmation (dangerous):** Reboot, Power Off, and Lock Screen are
+  `dangerous=True` (Clear Cache runs immediately) and their rows carry an
+  amber `⚠ Danger` warning badge (`ui.row.badgeTone: "warning"`).
   Pressing Enter on one only *arms* it: this plugin binds `Return` via
   manifest `keybindings` to `handle_action`, which keeps the overlay
   open and refreshes the list to a single `Confirm: …?` row (one-time

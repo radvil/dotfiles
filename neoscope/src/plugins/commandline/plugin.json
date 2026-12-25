@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "api": 2,
   "enabled": true,
-  "description": "Run registered commands only: /cmd [filter]. Defaults: Reboot, Power Off (two-step Enter confirmation), Lock Screen, Clear Cache (all plugin caches + app index rebuild). No arbitrary shell.",
+  "description": "Run registered commands only: /cmd [filter]. Defaults: Reboot, Power Off, Lock Screen (dangerous: two-step Enter confirmation, ⚠ badge), Clear Cache (all plugin caches + app index rebuild). No arbitrary shell.",
   "icon": "commandline.svg",
   "searchBarIcon": "commandline.svg",
   "showWhen": "always",
