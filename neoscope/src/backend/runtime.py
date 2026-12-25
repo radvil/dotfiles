@@ -19,6 +19,7 @@ import logging
 from dataclasses import dataclass, field
 from typing import Any
 
+from .api import UI_SLOT_NAMES
 from .apps import load_desktop_apps
 from .config import load_colorschemes, load_config
 from .plugins import load_plugins
@@ -37,6 +38,7 @@ class ResolvedRuntime:
     keybindings: list[dict] = field(default_factory=list)
     actions: dict[str, dict] = field(default_factory=dict)
     layout_hints: dict[str, Any] = field(default_factory=dict)
+    ui_slots: dict[str, dict] = field(default_factory=dict)
 
 
 def _merge_plugin_defaults(cfg: dict, plugins: dict[str, dict]) -> None:
@@ -76,12 +78,13 @@ def _normalize_layout_hint(key: str, value: Any) -> Any:
     return None
 
 
-def _collect_contributions(plugins: dict[str, dict]) -> tuple[dict[str, dict], list[dict], dict[str, dict], dict[str, Any]]:
-    """Collect command/action/keybinding/layout contributions from resolved plugins."""
+def _collect_contributions(plugins: dict[str, dict]) -> tuple[dict[str, dict], list[dict], dict[str, dict], dict[str, Any], dict[str, dict]]:
+    """Collect command/action/keybinding/layout/UI-slot contributions from resolved plugins."""
     commands: dict[str, dict] = {}
     actions: dict[str, dict] = {}
     keybindings: list[dict] = []
     layout_hints: dict[str, Any] = {}
+    ui_slots: dict[str, dict] = {}
     for plugin_id, plugin in plugins.items():
         api = plugin.get("api")
         manifest = plugin.get("manifest") or {}
@@ -125,7 +128,16 @@ def _collect_contributions(plugins: dict[str, dict]) -> tuple[dict[str, dict], l
                     continue
                 # first plugin wins for now (deterministic by load order)
                 layout_hints.setdefault(k, normalized)
-    return commands, keybindings, actions, layout_hints
+        for slot_entry in getattr(api, "ui_slots", []) or []:
+            if isinstance(slot_entry, dict) and slot_entry.get("slot") in UI_SLOT_NAMES:
+                slot_name = slot_entry["slot"]
+                if slot_name not in ui_slots:
+                    ui_slots[slot_name] = {
+                        "slot": slot_name,
+                        "plugin": plugin_id,
+                        "path": str(slot_entry.get("path", "")),
+                    }
+    return commands, keybindings, actions, layout_hints, ui_slots
 
 
 def _build_search_providers(plugins: dict[str, dict]) -> list[dict]:
@@ -182,7 +194,7 @@ def resolve_runtime(*, load_apps: bool = True) -> ResolvedRuntime:
     schemes = load_colorschemes()
     apps = load_desktop_apps() if load_apps else []
     search_providers = _build_search_providers(plugins)
-    commands, keybindings, actions, layout_hints = _collect_contributions(plugins)
+    commands, keybindings, actions, layout_hints, ui_slots = _collect_contributions(plugins)
     return ResolvedRuntime(
         config=cfg,
         plugins=plugins,
@@ -193,4 +205,5 @@ def resolve_runtime(*, load_apps: bool = True) -> ResolvedRuntime:
         keybindings=keybindings,
         actions=actions,
         layout_hints=layout_hints,
+        ui_slots=ui_slots,
     )

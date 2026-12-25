@@ -19,8 +19,12 @@ daemon (cycle/set-colorscheme).
 """
 
 import logging
+from pathlib import Path
 
 from . import themes
+
+# QML slot names plugins may contribute to (ADR C1/C2). Unknown slots denied.
+UI_SLOT_NAMES = {"detail"}
 
 logger = logging.getLogger("neoscope")
 
@@ -40,6 +44,7 @@ class PluginAPI:
         self.keybindings: list[dict] = []
         self.actions: list[dict] = []
         self.layout_hints: dict = {}
+        self.ui_slots: list[dict] = []
 
     # ---- themes ----
     def register_theme(self, name: str, palette: dict, *, builtin: bool = False, on_activate=None) -> None:
@@ -168,6 +173,29 @@ class PluginAPI:
             "title": str(title or action_id),
             "description": str(description or ""),
         })
+
+    def register_ui_slot(self, slot: str, relative_path: str) -> None:
+        """Register a plugin-supplied QML component for a UI slot (api >= 3).
+
+        `slot` must be in UI_SLOT_NAMES; `relative_path` must resolve to a
+        file inside this plugin's directory. Invalid registrations are
+        dropped with a warning and never reach the UI.
+        """
+        if not isinstance(self.manifest.get("api", 1), int) or int(self.manifest.get("api", 1)) < 3:
+            self.logger.warning("register_ui_slot requires api >= 3 (ignored)")
+            return
+        if slot not in UI_SLOT_NAMES:
+            self.logger.warning("register_ui_slot: unknown slot %r (ignored)", slot)
+            return
+        if not isinstance(relative_path, str) or not relative_path or Path(relative_path).is_absolute():
+            self.logger.warning("register_ui_slot: invalid path %r (ignored)", relative_path)
+            return
+        base = Path(self.plugin_dir).resolve()
+        target = (base / relative_path).resolve()
+        if not target.is_relative_to(base) or not target.is_file():
+            self.logger.warning("register_ui_slot: %s not a file in plugin dir (ignored)", relative_path)
+            return
+        self.ui_slots.append({"slot": slot, "plugin": self.plugin_id, "path": str(target)})
 
     def register_layout_hints(self, hints: dict) -> None:
         """Register layout/UI hints (merged at resolve time; user config wins)."""

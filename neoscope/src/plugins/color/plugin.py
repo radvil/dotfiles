@@ -25,6 +25,11 @@ from pathlib import Path
 
 logger = logging.getLogger("neoscope.plugin.color")
 
+
+def setup(api):
+    """Register the QML detail slot (task C2 demo; see docs/qml-slot-adr.md)."""
+    api.register_ui_slot("detail", "detail.qml")
+
 _NAMED = {
     "black": (0, 0, 0, 1.0), "white": (255, 255, 255, 1.0),
     "red": (255, 0, 0, 1.0), "green": (0, 128, 0, 1.0),

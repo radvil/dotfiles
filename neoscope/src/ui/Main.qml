@@ -93,10 +93,31 @@ Window {
     readonly property var searchBarDecoration: (selectedResult && selectedResult.ui && selectedResult.ui.searchBar)
         ? selectedResult.ui.searchBar : ({})
 
+    // Plugin QML detail slot for the selected result (task C2, ADR):
+    // {} when the result's plugin registered no detail slot.
+    readonly property var detailSlot: selectedResult ? backend.uiSlotForResult(selectedResult) : ({})
+    property int detailGeneration: 0
+
+    // Push read-only context into the loaded detail-slot component.
+    readonly property var syncDetailItem: () => {
+        const item = detailLoader.item
+        if (!item)
+            return
+        try {
+            item.result = root.selectedResult
+            item.payload = root.selectedResult ? (root.selectedResult.payload || ({})) : ({})
+            item.themePal = root.pal
+            item.uiScale = root.uiScale
+        } catch (e) {
+            console.warn("neoscope detail slot context failed:", e)
+        }
+    }
+
     // Push palette/scale into the shared Theme singleton (components
     // read it from there instead of receiving them as properties).
-    onPalChanged: Theme.pal = pal
-    onUiScaleChanged: Theme.uiScale = uiScale
+    onPalChanged: { Theme.pal = pal; root.detailGeneration += 1; root.syncDetailItem() }
+    onUiScaleChanged: { Theme.uiScale = uiScale; root.syncDetailItem() }
+    onSelectedResultChanged: root.syncDetailItem()
     Component.onCompleted: {
         Theme.pal = pal
         Theme.uiScale = uiScale
@@ -346,5 +367,29 @@ Window {
             onEntryHovered: (index) => root.selectedIndex = index
         }
 
+        // Plugin QML detail slot (task C2): display-only component for the
+        // selected result's plugin, below the results list (above it when
+        // the list flips up). Any load/bind failure hides it (fallback: no
+        // panel); the overlay and daemon are unaffected.
+        Loader {
+            id: detailLoader
+            y: root.listAbove
+                ? resultsPanel.y - detailLoader.height - root.listGap
+                : resultsPanel.y + resultsPanel.height + root.listGap
+            width: parent ? parent.width : 0
+            height: item ? item.implicitHeight : 0
+            active: !!(root.detailSlot && root.detailSlot.source)
+            source: active ? root.detailSlot.source + "?reload=" + root.detailGeneration : ""
+            asynchronous: false
+            visible: status === Loader.Ready && item !== null
+
+            onLoaded: root.syncDetailItem()
+            onStatusChanged: {
+                if (status === Loader.Error)
+                    console.warn("neoscope detail slot failed:", root.detailSlot.plugin, root.detailSlot.slot, source)
+            }
+        }
+
     }
+
 }

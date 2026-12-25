@@ -18,9 +18,10 @@ logger = logging.getLogger("neoscope")
 
 # Supported manifest api versions. v1 = legacy search/activate plugins.
 # v2 = adds setup(api), declarative THEMES, provider/command/action/keybinding
-# contributions, preview/ui fields, and api.options. v1 remains fully supported.
-SUPPORTED_PLUGIN_APIS = {1, 2}
-PLUGIN_API = 2
+# contributions, preview/ui fields, and api.options. v3 = v2 + QML UI slots
+# (register_ui_slot). v1/v2 remain fully supported.
+SUPPORTED_PLUGIN_APIS = {1, 2, 3}
+PLUGIN_API = 3
 
 
 def _plugin_config_section(cfg: dict, plugin_id: str) -> dict:

@@ -14,6 +14,7 @@ import subprocess
 import sys
 import threading
 import time
+from pathlib import Path
 from urllib.parse import unquote
 
 from .apps import load_desktop_apps
@@ -360,6 +361,20 @@ def _load_daemon_classes():
             if isinstance(hint, int) and not isinstance(hint, bool):
                 return max(1, min(20, hint))
             return 6
+
+        @pyqtSlot("QVariantMap", result="QVariantMap")
+        def uiSlotForResult(self, result: dict) -> dict:
+            """QML detail-slot source for a result's plugin, or {} (ADR C1/C2)."""
+            if not isinstance(result, dict) or result.get("kind") != "plugin":
+                return {}
+            entry = self.rt.ui_slots.get("detail")
+            if not isinstance(entry, dict) or entry.get("plugin") != str(result.get("plugin", "")):
+                return {}
+            path = str(entry.get("path", ""))
+            if not path or not Path(path).is_file():
+                logger.warning("Plugin %s detail slot missing/unreadable (ignored): %s", entry.get("plugin", ""), path)
+                return {}
+            return {"slot": "detail", "plugin": entry.get("plugin", ""), "source": Path(path).as_uri()}
 
         @pyqtSlot(result="QVariantMap")
         def layoutHints(self):

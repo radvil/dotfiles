@@ -295,6 +295,31 @@ Supported keys:
 | `searchPosition` | `"top"` \| `"center"` \| `"bottom"` | Search bar anchor position |
 | `maxVisibleRows` | integer `1..20` | Maximum visible result rows before scrolling |
 
+#### QML UI slots (`api.register_ui_slot`, api 3)
+
+Plugins (trusted local code, like all plugins) may contribute a QML
+component for a core UI slot. See `docs/qml-slot-adr.md` for the full
+decision record. Currently supported slot: `detail` (panel for the
+selected result, below/above the results list).
+
+```python
+def setup(api):
+    api.register_ui_slot("detail", "detail.qml")  # api >= 3 required
+```
+
+- The component file must live inside the plugin directory; unknown
+  slots, missing files, and registrations from `api < 3` plugins are
+  dropped with a warning at resolve time.
+- Loaded component receives read-only context properties: `result`
+  (normalized result), `payload`, `themePal` (palette map), `uiScale`.
+  The `backend` object is **not** exposed. Display-only in v1: actions
+  stay on Enter/Alt+Enter/keybindings.
+- Any load/bind error hides the slot (fallback: no panel) and logs a
+  warning; the daemon and other results are unaffected.
+  `reload_config` re-resolves and rebinds, so QML edits apply without a
+  daemon restart.
+- `neoscope plugins` reports `ui_slots=<n>` per plugin.
+
 `on_activate` (theme hook) is called after a theme is applied via `api.apply_theme()` (and CLI set-colorscheme). Hooks should be fast and detached; exceptions are logged.
 
 #### Declarative `THEMES` (optional)

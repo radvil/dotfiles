@@ -2,7 +2,7 @@
   "id": "color",
   "name": "Color Converter",
   "version": "1.0.0",
-  "api": 1,
+  "api": 3,
   "enabled": true,
   "description": "Convert colors between HEX, RGB, HSL and HSV, with alpha/opacity. Type #ff0033, #ff003380, rgba(255,0,51,0.5), hsl(348,100%,50%) or a color name (red, transparent). Enter copies the selected format, Alt+Enter copies all formats. The search-bar icon shows the actual color as a swatch.",
   "icon": "palette.svg",
