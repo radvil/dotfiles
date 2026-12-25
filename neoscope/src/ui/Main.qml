@@ -312,6 +312,7 @@ Window {
             height: root.searchHeight
             radius: root.searchRadius
             searchBarIcon: root.searchBarIcon
+            rainbowBorder: !!(root.selectedResult && root.selectedResult.ui && root.selectedResult.ui.border === "rainbow")
 
             onTextEdited: (text) => root.syncResults(backend.search(text))
             onClearRequested: {

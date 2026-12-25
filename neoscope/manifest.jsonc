@@ -23,15 +23,23 @@
       "method": "copy",
       "force": true,
       "tags": ["*"]
+    },
+    {
+      "from": "./plugins",
+      "to": "~/.config/neoscope/plugins",
+      "method": "symlink",
+      "force": true,
+      "tags": ["*"]
     }
- ],
+  ],
   "cleanup": [
     "systemctl --user unmask plasma-krunner.service || true",
     "systemctl --user start plasma-krunner.service || true",
     "systemctl --user disable --now neoscope.service || true",
     "systemctl --user daemon-reload || true",
     "rm -rf ~/.config/systemd/user/neoscope.service",
-    "rm -rf ~/.local/bin/neoscope"
+    "rm -rf ~/.local/bin/neoscope",
+    "rm -rf ~/.config/neoscope/plugins"
   ]
 }
 

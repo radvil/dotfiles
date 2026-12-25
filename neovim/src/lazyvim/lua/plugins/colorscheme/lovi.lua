@@ -51,22 +51,8 @@ return {
     local lovi = require("lovi")
     lovi.setup(opts)
 
-    local wallpapers = {
-      arlecchino = vim.fn.expand("/home/radvil/Pictures/Wallpapers/1440p/arlecchino.jpg"),
-      swampy = vim.fn.expand("/home/radvil/Pictures/Wallpapers/1440p/swampy.jpg"),
-      sophia = vim.fn.expand("/home/radvil/Pictures/Wallpapers/1440p/sophia.jpg"),
-    }
     lovi.on("after_apply", function(context)
       local variant = context.configuration.variant
-      local path = wallpapers[variant]
-      if
-        path
-        and vim.uv.fs_stat(path)
-        and vim.fn.executable("plasma-apply-wallpaperimage") == 1
-        and context.configuration.transparent
-      then
-        vim.system({ "plasma-apply-wallpaperimage", path }, { detach = true })
-      end
 
       -- kitty
       local kitty_theme = vim.fn.expand("~/.config/kitty/themes/lovi-" .. variant .. ".conf")

@@ -16,6 +16,8 @@ BASE_DIR = Path(os.environ.get("NEO_SCOPE_DIR", CODE_DIR))
 SCHEME_DIR = BASE_DIR / "colorschemes"
 CONFIG_PATH = BASE_DIR / "config.json"
 PLUGINS_DIR = BASE_DIR / "plugins"
+USER_CONFIG_DIR = Path.home() / ".config/neoscope"
+USER_PLUGINS_DIR = USER_CONFIG_DIR / "plugins"
 UI_DIR = BASE_DIR / "ui"
 
 KDEGLOBALS_PATH = Path.home() / ".config/kdeglobals"

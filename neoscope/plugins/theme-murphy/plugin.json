@@ -1,0 +1,10 @@
+{
+  "id": "theme-murphy",
+  "name": "Lovi Murphy Theme",
+  "version": "1.0.0",
+  "api": 1,
+  "enabled": true,
+  "description": "Registers lovi-murphy. On activate: applies wallpaper (if mapped) and reloads Lovi in running nvim instances.",
+  "icon": "preferences-desktop-color",
+  "showWhen": "always"
+}

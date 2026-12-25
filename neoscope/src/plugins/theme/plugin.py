@@ -83,7 +83,20 @@ def search(query: str, ctx: dict) -> list[dict]:
             continue
         is_active = (hay == active and not follow)
         is_builtin = bool(entry.get("builtin"))
-        badge = "active" if is_active else ("builtin" if is_builtin else None)
+        name_l = name.lower()
+        lovi_names = {
+            "adelina","arlecchino","fuoco","laxasia","murphy","paracelsus",
+            "patricia","romeo","simon","sophia","swampy","victor",
+        }
+        is_neovim = name_l in lovi_names or name_l.startswith("lovi-")
+        if is_active:
+            badge = "active"
+        elif is_builtin:
+            badge = "builtin"
+        elif is_neovim:
+            badge = "neovim"
+        else:
+            badge = None
         source = entry.get("source", "")
         subtitle = "Enter: apply colorscheme"
         if source and source.startswith("plugin:") and source != "plugin:theme":

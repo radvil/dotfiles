@@ -129,6 +129,7 @@ def main() -> None:
     elif args.command == "set-colorscheme":
         name = args.name.lower()
         from .plugins import load_plugins
+        from . import themes as _themes
         load_plugins(load_config())
         schemes = load_colorschemes()
         if name not in schemes:
@@ -144,6 +145,12 @@ def main() -> None:
         # Config is saved; a stopped daemon picks it up on next start.
         if not send_ipc({"cmd": "reload_config"}).get("ok"):
             logger.warning("Daemon not running; colorscheme applies on next start")
+        hook = _themes.get_theme_activation(name)
+        if callable(hook):
+            try:
+                hook(name)
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("Theme on_activate failed for %s: %s", name, exc)
         print(f"Colorscheme set to {name} (followSystem=false)")
     elif args.command == "follow-system":
         cfg = load_config()

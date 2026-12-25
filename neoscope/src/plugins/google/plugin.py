@@ -38,6 +38,7 @@ def search(query: str, ctx: dict) -> list[dict]:
             "subtitle": "google.com · Enter: open · Alt+Enter: private window",
             "icon": "google.svg",
             "payload": {"query": query},
+            "ui": {"border": "rainbow"},
         }
     ]
 

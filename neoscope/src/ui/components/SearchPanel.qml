@@ -8,6 +8,7 @@ Rectangle {
     id: panel
 
     property string searchBarIcon: ""
+    property bool rainbowBorder: false
 
     property alias text: queryInput.text
     property alias cursorPosition: queryInput.cursorPosition
@@ -24,16 +25,86 @@ Rectangle {
     width: parent ? parent.width : 0
     height: Math.round(90 * Theme.uiScale)
     radius: Math.round(height / 2)
-    color: Theme.panelBg
-    border.color: Theme.borderColor
-    border.width: 2
+    color: panel.rainbowBorder ? "transparent" : Theme.panelBg
+    border.color: "transparent"
+    border.width: 0
+
+    // Moving Google-color gradient border (plugin-controlled via rainbowBorder).
+    Item {
+        id: rainbowFrame
+        anchors.fill: parent
+        visible: opacity > 0
+        opacity: panel.rainbowBorder ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 450; easing.type: Easing.OutCubic } }
+
+        property real offset: 0
+        NumberAnimation on offset {
+            running: panel.rainbowBorder
+            from: 0
+            to: 1
+            duration: 8000
+            loops: Animation.Infinite
+        }
+
+        Canvas {
+            id: rainbowCanvas
+            anchors.fill: parent
+            onPaint: {
+                var ctx = getContext("2d")
+                ctx.clearRect(0, 0, width, height)
+                var r = height / 2
+                // rounded clip
+                ctx.beginPath()
+                ctx.moveTo(r, 0)
+                ctx.lineTo(width - r, 0)
+                ctx.arcTo(width, 0, width, r, r)
+                ctx.arcTo(width, height, width - r, height, r)
+                ctx.lineTo(r, height)
+                ctx.arcTo(0, height, 0, height - r, r)
+                ctx.arcTo(0, 0, r, 0, r)
+                ctx.closePath()
+                ctx.clip()
+
+                // Animate by exactly one cycle width so start/end frames match.
+                var cycle = width
+                var total = cycle * 2
+                var x0 = -cycle * rainbowFrame.offset
+                var grad = ctx.createLinearGradient(x0, 0, x0 + total, 0)
+                var colors = ["#4285F4", "#EA4335", "#FBBC05", "#34A853", "#4285F4", "#EA4335", "#FBBC05", "#34A853", "#4285F4"]
+                for (var i = 0; i < colors.length; i++) {
+                    grad.addColorStop(i / (colors.length - 1), colors[i])
+                }
+                ctx.fillStyle = grad
+                ctx.fillRect(0, 0, width, height)
+            }
+            Connections {
+                target: rainbowFrame
+                function onOffsetChanged() { rainbowCanvas.requestPaint() }
+            }
+            Component.onCompleted: requestPaint()
+        }
+    }
+
+    // Normal border frame (same inset as rainbow to avoid layout shift).
+    Rectangle {
+        id: normalBorder
+        anchors.fill: parent
+        radius: panel.radius
+        color: queryInput.activeFocus ? Theme.accentColor : Theme.borderColor
+        opacity: panel.rainbowBorder ? 0 : 1
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: 450; easing.type: Easing.OutCubic } }
+        Behavior on color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
+    }
 
     Rectangle {
+        id: innerPanel
         anchors.fill: parent
+        anchors.margins: Math.round(3 * Theme.uiScale)
         radius: Math.round(height / 2)
         color: Theme.fieldBg
-        border.color: queryInput.activeFocus ? Theme.accentColor : Theme.borderColor
-        border.width: queryInput.activeFocus ? 3 : 2
+        border.color: "transparent"
+        border.width: 0
 
         Behavior on border.color {
             ColorAnimation {
@@ -148,4 +219,5 @@ Rectangle {
             }
         }
     }
+
 }

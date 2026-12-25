@@ -85,11 +85,17 @@ Rectangle {
                 if (row.entry.badges && row.entry.badges.length > 0) return String(row.entry.badges[0])
                 return ""
             }
-            property bool secondary: badgeText.toLowerCase() === "builtin"
+            property string tone: {
+                const t = badgeText.toLowerCase()
+                if (t === "builtin") return "muted"
+                if (t === "neovim") return "neovim"
+                return "accent"
+            }
+            property color toneColor: tone === "muted" ? Theme.mutedColor : (tone === "neovim" ? "#7FBF5F" : Theme.accentColor)
             radius: height / 2
-            color: secondary ? Theme.withAlpha(Theme.mutedColor, 0.12) : Theme.withAlpha(Theme.accentColor, 0.14)
+            color: Theme.withAlpha(toneColor, 0.14)
             border.width: 1
-            border.color: secondary ? Theme.withAlpha(Theme.mutedColor, 0.22) : Theme.withAlpha(Theme.accentColor, 0.28)
+            border.color: Theme.withAlpha(toneColor, 0.28)
             implicitWidth: badgeLabel.implicitWidth + Math.round(24 * Theme.uiScale)
             implicitHeight: Math.round(36 * Theme.uiScale)
 
@@ -97,7 +103,7 @@ Rectangle {
                 id: badgeLabel
                 anchors.centerIn: parent
                 text: badgeChip.badgeText
-                color: badgeChip.secondary ? Theme.mutedColor : Theme.accentColor
+                color: badgeChip.toneColor
                 font.pixelSize: Math.round(16 * Theme.uiScale)
                 font.weight: Font.Medium
                 font.capitalization: Font.Capitalize

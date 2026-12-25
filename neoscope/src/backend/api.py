@@ -28,10 +28,11 @@ logger = logging.getLogger("neoscope")
 class PluginAPI:
     """API object passed to plugin.setup(api)."""
 
-    def __init__(self, plugin_id: str, manifest: dict, plugin_dir):
+    def __init__(self, plugin_id: str, manifest: dict, plugin_dir, options: dict | None = None):
         self.plugin_id = plugin_id
         self.manifest = manifest
         self.plugin_dir = plugin_dir
+        self.options = options if isinstance(options, dict) else {}
         self.logger = logging.getLogger(f"neoscope.plugin.{plugin_id}")
         # Contributions collected during setup().
         self.search_providers: list[dict] = []
@@ -41,7 +42,7 @@ class PluginAPI:
         self.layout_hints: dict = {}
 
     # ---- themes ----
-    def register_theme(self, name: str, palette: dict, *, builtin: bool = False) -> None:
+    def register_theme(self, name: str, palette: dict, *, builtin: bool = False, on_activate=None) -> None:
         """Register a colorscheme. `palette` must include color keys (bg, fg, ...)."""
         themes.register_theme(
             name,
@@ -49,6 +50,7 @@ class PluginAPI:
             source=f"plugin:{self.plugin_id}",
             builtin=builtin,
             plugin=self.plugin_id,
+            on_activate=on_activate,
         )
 
     def unregister_themes(self) -> None:
@@ -74,6 +76,12 @@ class PluginAPI:
         cfg["activeColorscheme"] = name
         save_config(cfg)
         send_ipc({"cmd": "reload_config"})
+        hook = themes.get_theme_activation(name)
+        if callable(hook):
+            try:
+                hook(name)
+            except Exception as exc:  # noqa: BLE001
+                self.logger.warning("Theme on_activate failed for %s: %s", name, exc)
         return True
 
     def apply_follow_system(self) -> None:

@@ -1,0 +1,10 @@
+{
+  "id": "theme-victor",
+  "name": "Lovi Victor Theme",
+  "version": "1.0.0",
+  "api": 1,
+  "enabled": true,
+  "description": "Registers lovi-victor. On activate: applies wallpaper (if mapped) and reloads Lovi in running nvim instances.",
+  "icon": "preferences-desktop-color",
+  "showWhen": "always"
+}

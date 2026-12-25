@@ -77,20 +77,29 @@ Key points:
 ## 3. Directory layout
 
 ```
-src/plugins/
+src/plugins/               <- bundled plugins (shipped with neoscope)
   google/                  <- one directory per plugin; dir name == manifest "id"
     plugin.json            <- manifest (required)
-    plugin.py              <- search() + activate() (required)
+    plugin.py              <- plugin code (required)
     google.svg             <- optional assets, referenced relatively
   <another-plugin>/
     plugin.json
     plugin.py
+
+~/.config/neoscope/plugins/  <- user plugins (merged; user overrides bundled on same id)
+  <plugin-id>/
+    plugin.json
+    plugin.py
 ```
 
-Plug in: create the directory → `neoscope reload` (or restart the
-daemon) → plugin is live. Plug out: delete the directory → reload →
-plugin is gone. No other file needs editing. Enable/disable without
-deleting: `"enabled": false` in the plugin's config section (see §4).
+Plug in: create the directory (bundled or `~/.config/neoscope/plugins/`) →
+`neoscope reload` (or restart the daemon) → plugin is live. Plug out:
+delete the directory → reload → plugin is gone. No other file needs editing.
+Enable/disable without deleting: `"enabled": false` in the plugin's config
+section (see §4).
+
+`~/.config/neoscope/plugins/` is the user plugin dir. It is merged with bundled
+plugins; if the same plugin id exists in both, the user plugin wins.
 
 ---
 
@@ -101,7 +110,7 @@ deleting: `"enabled": false` in the plugin's config section (see §4).
 | `id` | string | yes | — | Must equal the directory name (`[a-z0-9_-]+` recommended). Used for config overrides and result routing. |
 | `name` | string | yes | — | Human-readable name (logging/docs). |
 | `version` | string | no | `"0.0.0"` | Plugin's own version, informational. |
-| `api` | integer | no | `1` | Plugin API level. Daemon `PLUGIN_API = 1`; mismatches are skipped with a warning. Bump only on breaking contract changes. |
+| `api` | integer | no | `1` | Plugin API level. Supported: `1` and `2` (v1 fully compatible). New plugins should use `2`. Unsupported values are skipped with a warning. |
 | `enabled` | boolean | no | `true` | Shipped default. Overridden by `config.json` `plugins.<id>.enabled`. |
 | `description` | string | no | `""` | One-line summary, shown in docs/diagnostics. |
 | `icon` | string | no | `""` | Default icon for this plugin's results: a theme icon name, an absolute path, or a path relative to the plugin directory (e.g. `"google.svg"`). |
@@ -163,8 +172,10 @@ Consequences worth relying on:
 
 ## 5. Python API (`plugin.py`)
 
-A plugin module **must** define two callables; modules missing either
-are skipped at load time.
+### v1 (legacy, still supported)
+
+A v1 plugin module **must** define two callables; modules missing either
+are skipped at load time (unless it is a capability-only plugin, see v2).
 
 ### `search(query, ctx) -> list[dict]`
 
@@ -249,6 +260,72 @@ yourself; see §8.)
 
 ---
 
+
+### v2 extensions (api 1 compatible, api 2 recommended)
+
+v2 keeps v1 behavior intact. Existing v1 plugins (`search` + `activate`) work unchanged.
+
+#### `setup(api)` (optional)
+
+Called once when the plugin is loaded (before UI wiring during runtime resolve).
+
+```python
+def setup(api):
+    api.register_theme("mytheme", {...})
+```
+
+`api` is a `PluginAPI` instance (public, stable surface):
+
+- `api.plugin_id`, `api.manifest`, `api.plugin_dir`, `api.options` (merged plugin config section)
+- `api.logger`
+- Themes: `register_theme(name, palette, *, builtin=False, on_activate=None)`, `unregister_themes()`, `list_themes()`, `get_theme(name)`, `apply_theme(name)`, `apply_follow_system()`
+- Search providers: `register_search_provider(provider)`
+- Contributions: `register_command(...)`, `register_keybinding(...)`, `register_action(...)`, `register_layout_hints({...})`
+
+`on_activate` (theme hook) is called after a theme is applied via `api.apply_theme()` (and CLI set-colorscheme). Hooks should be fast and detached; exceptions are logged.
+
+#### Declarative `THEMES` (optional)
+
+```python
+THEMES = {
+    "mytheme": {"name": "mytheme", "bg": "#111", "surface": "#222", "fg": "#eee", "muted": "#888", "accent": "#7aa2f7", "border": "#444"}
+}
+```
+
+#### Capability-only plugins
+
+A plugin may omit `search/activate` if it contributes via `setup(api)` and/or `THEMES` (e.g. theme-only plugin). The loader will provide no-op search/activate.
+
+#### Search providers (explicit, optional)
+
+v1 auto-adapts module `search/activate` into a provider. v2 may register providers explicitly:
+
+```python
+api.register_search_provider({
+    "id": "my-provider",        # optional, defaults to plugin id
+    "search": search,            # required
+    "activate": activate,        # required
+    "handle_action": handle_action,  # optional
+    "preview": preview,          # optional: (payload, ctx) -> dict
+    "showWhen": "always",       # optional
+})
+```
+
+#### Plugin config/options
+
+User config:
+
+```json
+"plugins": {
+  "theme-arlecchino": {
+    "enabled": true,
+    "nvimReloadCommand": "LoviReload {variant}"
+  }
+}
+```
+
+Merged section is exposed as `api.options` and passed as `ctx["config"]`/`ctx["options"]` to provider functions.
+
 ## 6. Result schema
 
 Plugins return dicts; the daemon normalizes/validates them
@@ -261,6 +338,10 @@ Plugins return dicts; the daemon normalizes/validates them
 | `icon` | string | no | Theme icon name, absolute path, or plugin-relative asset path (resolved to absolute by the daemon). Falls back to manifest `icon`, then the generic theme fallback. |
 | `searchBarIcon` | string | no | Per-result override of the manifest's `searchBarIcon` for the search-bar swap (§7a). Same resolution rules as `icon`. |
 | `payload` | object | no | Opaque JSON-shaped data handed back to `activate()` (default `{}`). |
+| `badge` | string | no | Small status badge shown on the result row (e.g. `active`, `default`, `muted`). |
+| `badges` | list[string] | no | Multiple badges (first is also exposed as `badge`). |
+| `preview` | object | no | Declarative preview payload (`title/body/lines/kv/image/format`). Can also be provided via provider `preview()` hook. |
+| `ui` | object | no | Declarative UI hints (generic). Example: `{"border": "rainbow"}` (used by searchbar decoration slot). |
 
 Daemon-added fields (plugins must not set these):
 

@@ -24,7 +24,7 @@ def _norm(name: str) -> str:
     return str(name).strip().lower()
 
 
-def register_theme(name: str, palette: dict, *, source: str = "plugin", builtin: bool = False, plugin: str = "") -> None:
+def register_theme(name: str, palette: dict, *, source: str = "plugin", builtin: bool = False, plugin: str = "", on_activate=None) -> None:
     key = _norm(name)
     if not key or not isinstance(palette, dict):
         return
@@ -35,6 +35,7 @@ def register_theme(name: str, palette: dict, *, source: str = "plugin", builtin:
         "source": source,
         "builtin": bool(builtin),
         "plugin": plugin,
+        "on_activate": on_activate if callable(on_activate) else None,
     }
 
 
@@ -100,6 +101,14 @@ def get_theme_entry(name: str):
         "builtin": bool(entry.get("builtin")),
         "plugin": entry.get("plugin", ""),
     }
+
+
+def get_theme_activation(name: str):
+    entry = _REGISTRY.get(_norm(name))
+    if not entry:
+        return None
+    hook = entry.get("on_activate")
+    return hook if callable(hook) else None
 
 
 def all_palettes() -> dict[str, dict]:

@@ -8,6 +8,15 @@ from .paths import DEFAULT_PALETTE, KDEGLOBALS_PATH
 logger = logging.getLogger("neoscope")
 
 
+def _read_kde_scheme_name(cp: configparser.ConfigParser) -> str:
+    # KDE Plasma stores active scheme name in kdeglobals.
+    for section, key in (("General", "ColorScheme"), ("KDE", "ColorScheme")):
+        name = cp.get(section, key, fallback="").strip()
+        if name:
+            return name
+    return "system"
+
+
 def read_kde_palette() -> dict:
     pal = dict(DEFAULT_PALETTE)
     if not KDEGLOBALS_PATH.exists():
@@ -41,7 +50,7 @@ def read_kde_palette() -> dict:
 
     pal.update(
         {
-            "name": "system",
+            "name": _read_kde_scheme_name(cp),
             "bg": rgb_to_hex(win_bg, pal["bg"]),
             "surface": rgb_to_hex(view_bg, pal["surface"]),
             "fg": rgb_to_hex(win_fg, pal["fg"]),
