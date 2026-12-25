@@ -87,6 +87,12 @@ Window {
     readonly property string searchBarIcon: selectedResult && selectedResult.searchBarIcon
         ? selectedResult.searchBarIcon : ""
 
+    // Generic searchbar decoration for the selected result (task B1):
+    // canonical ui.searchBar only; the legacy top-level ui.border mirror
+    // emitted by the backend is deliberately not read here.
+    readonly property var searchBarDecoration: (selectedResult && selectedResult.ui && selectedResult.ui.searchBar)
+        ? selectedResult.ui.searchBar : ({})
+
     // Push palette/scale into the shared Theme singleton (components
     // read it from there instead of receiving them as properties).
     onPalChanged: Theme.pal = pal
@@ -312,7 +318,9 @@ Window {
             height: root.searchHeight
             radius: root.searchRadius
             searchBarIcon: root.searchBarIcon
-            rainbowBorder: !!(root.selectedResult && root.selectedResult.ui && root.selectedResult.ui.border === "rainbow")
+            decorationBorder: root.searchBarDecoration.border || ""
+            decorationColor: root.searchBarDecoration.borderColor || ""
+            decorationWidth: root.searchBarDecoration.borderWidth || 0
 
             onTextEdited: (text) => root.syncResults(backend.search(text))
             onClearRequested: {

@@ -180,7 +180,8 @@ def _resolve_plugin_asset(plugin: dict, value: object) -> str:
 #                  "borderWidth": 0..8},
 #    "row": {"badgeTone": <token>, "accent": <hex>}}
 # Legacy {"border": "rainbow"} is an alias for searchBar.border and is also
-# mirrored back at top level until task B1 migrates Main.qml off `ui.border`.
+# mirrored back at top level as a deprecated alias (QML reads the canonical
+# form only, since task B1).
 _UI_BORDER_STYLES = {"rainbow", "solid", "none"}
 _UI_HEX_COLOR = re.compile(r"^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
 _UI_BADGE_TONE = re.compile(r"^[a-z0-9_-]+$")

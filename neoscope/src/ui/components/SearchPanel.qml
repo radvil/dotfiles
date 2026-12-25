@@ -4,11 +4,24 @@ import QtQuick.Layouts
 
 // The search pill: leading icon (default glyph or plugin search-bar icon),
 // the query field, and the clear button.
-Rectangle {
-    id: panel
+Item {
+    id: root
 
     property string searchBarIcon: ""
-    property bool rainbowBorder: false
+
+    // Generic searchbar decoration from result.ui.searchBar (task B1):
+    // decorationBorder "" = default theme frame, "none" = no frame,
+    // "rainbow" = animated preset, "solid" = decorationColor frame.
+    // decorationWidth 0 = unset
+    // (theme default frame thickness, 3 units at uiScale 1).
+    property string decorationBorder: ""
+    property string decorationColor: ""
+    property int decorationWidth: 0
+
+    readonly property bool rainbowActive: decorationBorder === "rainbow"
+    readonly property bool solidActive: decorationBorder === "solid"
+    readonly property int frameMargin: Math.round((decorationWidth > 0 ? decorationWidth : 3) * Theme.uiScale)
+    property real radius: Math.round(height / 2)
 
     property alias text: queryInput.text
     property alias cursorPosition: queryInput.cursorPosition
@@ -24,22 +37,31 @@ Rectangle {
     x: 0
     width: parent ? parent.width : 0
     height: Math.round(90 * Theme.uiScale)
-    radius: Math.round(height / 2)
-    color: panel.rainbowBorder ? "transparent" : Theme.panelBg
-    border.color: "transparent"
-    border.width: 0
 
-    // Moving Google-color gradient border (plugin-controlled via rainbowBorder).
+    // Opaque panel background. Hidden during the rainbow preset so the
+    // animated gradient frame shows through; fades with the same timing as
+    // the frame layers to keep the crossfade smooth.
+    Rectangle {
+        id: panelBackground
+        anchors.fill: parent
+        radius: root.radius
+        color: root.decorationBorder === "none" ? Theme.fieldBg : Theme.panelBg
+        opacity: root.rainbowActive ? 0 : 1
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: 450; easing.type: Easing.OutCubic } }
+    }
+
+    // Moving Google-color gradient border (the "rainbow" decoration preset).
     Item {
         id: rainbowFrame
         anchors.fill: parent
         visible: opacity > 0
-        opacity: panel.rainbowBorder ? 1 : 0
+        opacity: root.rainbowActive ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 450; easing.type: Easing.OutCubic } }
 
         property real offset: 0
         NumberAnimation on offset {
-            running: panel.rainbowBorder
+            running: root.rainbowActive
             from: 0
             to: 1
             duration: 8000
@@ -89,9 +111,10 @@ Rectangle {
     Rectangle {
         id: normalBorder
         anchors.fill: parent
-        radius: panel.radius
-        color: queryInput.activeFocus ? Theme.accentColor : Theme.borderColor
-        opacity: panel.rainbowBorder ? 0 : 1
+        radius: root.radius
+        color: root.solidActive && root.decorationColor !== "" ? root.decorationColor
+            : (queryInput.activeFocus ? Theme.accentColor : Theme.borderColor)
+        opacity: (root.rainbowActive || root.decorationBorder === "none") ? 0 : 1
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: 450; easing.type: Easing.OutCubic } }
         Behavior on color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
@@ -100,7 +123,7 @@ Rectangle {
     Rectangle {
         id: innerPanel
         anchors.fill: parent
-        anchors.margins: Math.round(3 * Theme.uiScale)
+        anchors.margins: root.frameMargin
         radius: Math.round(height / 2)
         color: Theme.fieldBg
         border.color: "transparent"
@@ -135,7 +158,7 @@ Rectangle {
                     text: "⌕"
                     color: queryInput.activeFocus ? Theme.accentColor : Theme.mutedColor
                     font.pixelSize: Math.round(56 * Theme.uiScale)
-                    opacity: panel.searchBarIcon === "" ? 1 : 0
+                    opacity: root.searchBarIcon === "" ? 1 : 0
                     visible: opacity > 0
 
                     Behavior on color {
@@ -157,8 +180,8 @@ Rectangle {
                     anchors.centerIn: parent
                     width: Math.round(44 * Theme.uiScale)
                     height: Math.round(44 * Theme.uiScale)
-                    source: panel.searchBarIcon !== ""
-                        ? "image://theme/" + encodeURIComponent(panel.searchBarIcon) : ""
+                    source: root.searchBarIcon !== ""
+                        ? "image://theme/" + encodeURIComponent(root.searchBarIcon) : ""
                     asynchronous: false
                     opacity: status === Image.Ready ? 1 : 0
                     visible: opacity > 0
@@ -183,8 +206,8 @@ Rectangle {
                 font.pixelSize: Math.round(30 * Theme.uiScale)
                 background: Item {}
 
-                onTextChanged: panel.textEdited(text)
-                Keys.onPressed: (event) => panel.keyPressed(event)
+                onTextChanged: root.textEdited(text)
+                Keys.onPressed: (event) => root.keyPressed(event)
             }
 
             Rectangle {
@@ -214,7 +237,7 @@ Rectangle {
                     anchors.fill: parent
                     enabled: queryInput.text.length > 0
                     hoverEnabled: true
-                    onClicked: panel.clearRequested()
+                    onClicked: root.clearRequested()
                 }
             }
         }
