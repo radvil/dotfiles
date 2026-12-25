@@ -17,6 +17,9 @@ Item {
     property string decorationBorder: ""
     property string decorationColor: ""
     property int decorationWidth: 0
+    // When a plugin QML searchbar slot is loaded, suppress the
+    // declarative frame so the slot provides the decoration (task C3).
+    property bool decorationSuppressed: false
 
     readonly property bool rainbowActive: decorationBorder === "rainbow"
     readonly property bool solidActive: decorationBorder === "solid"
@@ -56,7 +59,7 @@ Item {
         id: rainbowFrame
         anchors.fill: parent
         visible: opacity > 0
-        opacity: root.rainbowActive ? 1 : 0
+        opacity: (root.rainbowActive && !root.decorationSuppressed) ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 450; easing.type: Easing.OutCubic } }
 
         property real offset: 0
@@ -114,7 +117,7 @@ Item {
         radius: root.radius
         color: root.solidActive && root.decorationColor !== "" ? root.decorationColor
             : (queryInput.activeFocus ? Theme.accentColor : Theme.borderColor)
-        opacity: (root.rainbowActive || root.decorationBorder === "none") ? 0 : 1
+        opacity: (root.rainbowActive || root.decorationBorder === "none" || root.decorationSuppressed) ? 0 : 1
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: 450; easing.type: Easing.OutCubic } }
         Behavior on color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }

@@ -299,8 +299,11 @@ Supported keys:
 
 Plugins (trusted local code, like all plugins) may contribute a QML
 component for a core UI slot. See `docs/qml-slot-adr.md` for the full
-decision record. Currently supported slot: `detail` (panel for the
-selected result, below/above the results list).
+decision record. Currently supported slots: `detail` (panel for the
+selected result, below/above the results list) and `searchbar`
+(display-only component overlaid on the search pill for the selected
+result; while loaded it takes visual precedence over the declarative
+`ui.searchBar` decoration, which remains the fallback on error/absent).
 
 ```python
 def setup(api):

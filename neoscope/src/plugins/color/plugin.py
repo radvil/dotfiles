@@ -27,8 +27,9 @@ logger = logging.getLogger("neoscope.plugin.color")
 
 
 def setup(api):
-    """Register the QML detail slot (task C2 demo; see docs/qml-slot-adr.md)."""
+    """Register QML slots (tasks C2/C3 demos; see docs/qml-slot-adr.md)."""
     api.register_ui_slot("detail", "detail.qml")
+    api.register_ui_slot("searchbar", "searchbar.qml")
 
 _NAMED = {
     "black": (0, 0, 0, 1.0), "white": (255, 255, 255, 1.0),

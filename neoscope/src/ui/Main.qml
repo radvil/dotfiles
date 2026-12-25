@@ -95,8 +95,14 @@ Window {
 
     // Plugin QML detail slot for the selected result (task C2, ADR):
     // {} when the result's plugin registered no detail slot.
-    readonly property var detailSlot: selectedResult ? backend.uiSlotForResult(selectedResult) : ({})
+    readonly property var detailSlot: selectedResult ? backend.uiSlotForResult(selectedResult, "detail") : ({})
     property int detailGeneration: 0
+
+    // Plugin QML searchbar slot for the selected result (task C3, ADR):
+    // {} when the result's plugin registered no searchbar slot. While
+    // loaded it overlays the pill; on error/absent the declarative
+    // ui.searchBar decoration below remains the fallback.
+    readonly property var searchbarSlot: selectedResult ? backend.uiSlotForResult(selectedResult, "searchbar") : ({})
 
     // Push read-only context into the loaded detail-slot component.
     readonly property var syncDetailItem: () => {
@@ -113,11 +119,38 @@ Window {
         }
     }
 
+    // Push read-only context into the loaded searchbar-slot component.
+    readonly property var syncSearchbarItem: () => {
+        const item = searchbarLoader.item
+        if (!item)
+            return
+        try {
+            item.result = root.selectedResult
+            item.payload = root.selectedResult ? (root.selectedResult.payload || ({})) : ({})
+            item.themePal = root.pal
+            item.uiScale = root.uiScale
+        } catch (e) {
+            console.warn("neoscope searchbar slot context failed:", e)
+        }
+    }
+
     // Push palette/scale into the shared Theme singleton (components
     // read it from there instead of receiving them as properties).
-    onPalChanged: { Theme.pal = pal; root.detailGeneration += 1; root.syncDetailItem() }
-    onUiScaleChanged: { Theme.uiScale = uiScale; root.syncDetailItem() }
-    onSelectedResultChanged: root.syncDetailItem()
+    onPalChanged: {
+        Theme.pal = pal
+        root.detailGeneration += 1
+        root.syncDetailItem()
+        root.syncSearchbarItem()
+    }
+    onUiScaleChanged: {
+        Theme.uiScale = uiScale
+        root.syncDetailItem()
+        root.syncSearchbarItem()
+    }
+    onSelectedResultChanged: {
+        root.syncDetailItem()
+        root.syncSearchbarItem()
+    }
     Component.onCompleted: {
         Theme.pal = pal
         Theme.uiScale = uiScale
@@ -343,6 +376,7 @@ Window {
             decorationBorder: root.searchBarDecoration.border || ""
             decorationColor: root.searchBarDecoration.borderColor || ""
             decorationWidth: root.searchBarDecoration.borderWidth || 0
+            decorationSuppressed: searchbarLoader.status === Loader.Ready
 
             onTextEdited: (text) => root.syncResults(backend.search(text))
             onClearRequested: {
@@ -350,6 +384,27 @@ Window {
                 searchPanel.forceInputFocus()
             }
             onKeyPressed: (event) => root.handleKey(event)
+        }
+
+        // Plugin QML searchbar slot (task C3): display-only component for
+        // the selected result's plugin, overlaid exactly on the search
+        // pill. Any load/bind failure hides it; the declarative
+        // ui.searchBar decoration underneath remains the fallback.
+        Loader {
+            id: searchbarLoader
+            y: root.searchY
+            width: parent ? parent.width : 0
+            height: root.searchHeight
+            active: !!(root.searchbarSlot && root.searchbarSlot.source)
+            source: active ? root.searchbarSlot.source + "?reload=" + root.detailGeneration : ""
+            asynchronous: false
+            visible: status === Loader.Ready && item !== null
+
+            onLoaded: root.syncSearchbarItem()
+            onStatusChanged: {
+                if (status === Loader.Error)
+                    console.warn("neoscope searchbar slot failed:", root.searchbarSlot.plugin, root.searchbarSlot.slot, source)
+            }
         }
 
         ResultsPanel {

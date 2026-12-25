@@ -362,19 +362,21 @@ def _load_daemon_classes():
                 return max(1, min(20, hint))
             return 6
 
-        @pyqtSlot("QVariantMap", result="QVariantMap")
-        def uiSlotForResult(self, result: dict) -> dict:
-            """QML detail-slot source for a result's plugin, or {} (ADR C1/C2)."""
+        @pyqtSlot("QVariantMap", "QString", result="QVariantMap")
+        def uiSlotForResult(self, result: dict, slot: str) -> dict:
+            """QML slot source for a result's plugin and slot, or {} (ADR C1-C3)."""
             if not isinstance(result, dict) or result.get("kind") != "plugin":
                 return {}
-            entry = self.rt.ui_slots.get("detail")
+            if not isinstance(slot, str) or not slot:
+                return {}
+            entry = self.rt.ui_slots.get(slot)
             if not isinstance(entry, dict) or entry.get("plugin") != str(result.get("plugin", "")):
                 return {}
             path = str(entry.get("path", ""))
             if not path or not Path(path).is_file():
-                logger.warning("Plugin %s detail slot missing/unreadable (ignored): %s", entry.get("plugin", ""), path)
+                logger.warning("Plugin %s %s slot missing/unreadable (ignored): %s", entry.get("plugin", ""), slot, path)
                 return {}
-            return {"slot": "detail", "plugin": entry.get("plugin", ""), "source": Path(path).as_uri()}
+            return {"slot": slot, "plugin": entry.get("plugin", ""), "source": Path(path).as_uri()}
 
         @pyqtSlot(result="QVariantMap")
         def layoutHints(self):
