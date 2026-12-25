@@ -131,8 +131,10 @@ def _collect_contributions(plugins: dict[str, dict]) -> tuple[dict[str, dict], l
         for slot_entry in getattr(api, "ui_slots", []) or []:
             if isinstance(slot_entry, dict) and slot_entry.get("slot") in UI_SLOT_NAMES:
                 slot_name = slot_entry["slot"]
-                if slot_name not in ui_slots:
-                    ui_slots[slot_name] = {
+                by_plugin = ui_slots.setdefault(slot_name, {})
+                # first registration wins per (slot, plugin)
+                if plugin_id not in by_plugin:
+                    by_plugin[plugin_id] = {
                         "slot": slot_name,
                         "plugin": plugin_id,
                         "path": str(slot_entry.get("path", "")),

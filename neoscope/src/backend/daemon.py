@@ -369,14 +369,18 @@ def _load_daemon_classes():
                 return {}
             if not isinstance(slot, str) or not slot:
                 return {}
-            entry = self.rt.ui_slots.get(slot)
-            if not isinstance(entry, dict) or entry.get("plugin") != str(result.get("plugin", "")):
+            by_plugin = self.rt.ui_slots.get(slot)
+            if not isinstance(by_plugin, dict):
+                return {}
+            plugin_id = str(result.get("plugin", ""))
+            entry = by_plugin.get(plugin_id)
+            if not isinstance(entry, dict):
                 return {}
             path = str(entry.get("path", ""))
             if not path or not Path(path).is_file():
-                logger.warning("Plugin %s %s slot missing/unreadable (ignored): %s", entry.get("plugin", ""), slot, path)
+                logger.warning("Plugin %s %s slot missing/unreadable (ignored): %s", plugin_id, slot, path)
                 return {}
-            return {"slot": slot, "plugin": entry.get("plugin", ""), "source": Path(path).as_uri()}
+            return {"slot": slot, "plugin": plugin_id, "source": Path(path).as_uri()}
 
         @pyqtSlot(result="QVariantMap")
         def layoutHints(self):
