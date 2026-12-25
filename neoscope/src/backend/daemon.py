@@ -653,7 +653,12 @@ def _load_daemon_classes():
             try:
                 out = hook(result.get("payload") or {}, ctx)
             except Exception as exc:  # noqa: BLE001 - isolate plugins
-                logger.warning("Plugin %s preview failed: %s", manifest["id"], exc)
+                logger.warning(
+                    "Plugin %s provider %s preview failed: %s",
+                    manifest["id"],
+                    provider_id,
+                    exc,
+                )
                 return empty
             return self._normalize_preview(out)
 
