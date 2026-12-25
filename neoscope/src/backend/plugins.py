@@ -145,7 +145,6 @@ def load_plugins(cfg: dict) -> dict[str, dict]:
                     "search": module.search,
                     "activate": module.activate,
                     "handle_action": getattr(module, "handle_action", None),
-                    "preview": getattr(module, "preview", None),
                     "showWhen": manifest.get("showWhen", "always"),
                 }]
 
@@ -306,10 +305,6 @@ def _normalize_plugin_result(item: object, plugin: dict, provider_id: str = "") 
     }
     if badges:
         result["badge"] = badges[0]
-    # pass through declarative preview if present
-    preview = item.get("preview")
-    if isinstance(preview, dict):
-        result["preview"] = preview
     # Declarative UI hints (style/decoration): validated allowlist only.
     ui = _normalize_result_ui(item.get("ui"), manifest["id"])
     if ui:

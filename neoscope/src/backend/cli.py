@@ -205,12 +205,10 @@ def main() -> None:
             cmds = len(getattr(api, "commands", []) or [])
             actions = len(getattr(api, "actions", []) or [])
             kbs = len(getattr(api, "keybindings", []) or [])
-            preview_providers = sum(1 for p in providers if isinstance(p, dict) and callable(p.get("preview")))
             parts = [f"{pid} - {name}"]
             if ver:
                 parts[0] += f" v{ver}"
             meta = [f"showWhen={show}", f"providers={len(providers)}"]
-            if preview_providers: meta.append(f"preview={preview_providers}")
             if cmds: meta.append(f"commands={cmds}")
             if actions: meta.append(f"actions={actions}")
             if kbs: meta.append(f"keybindings={kbs}")
@@ -221,11 +219,9 @@ def main() -> None:
                     continue
                 provider_id = str(provider.get("id") or pid)
                 provider_show = str(provider.get("showWhen") or show)
-                has_preview = "yes" if callable(provider.get("preview")) else "no"
                 has_action = "yes" if callable(provider.get("handle_action")) else "no"
                 print(
-                    f"  provider {provider_id}: showWhen={provider_show}, "
-                    f"preview={has_preview}, action={has_action}"
+                    f"  provider {provider_id}: showWhen={provider_show}, action={has_action}"
                 )
     elif args.command == "buffer-key":
         ipc_or_exit({"cmd": "buffer_key", "key": args.key})

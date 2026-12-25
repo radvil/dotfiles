@@ -131,7 +131,6 @@ def _build_search_providers(plugins: dict[str, dict]) -> list[dict]:
                 "search": prov.get("search"),
                 "activate": prov.get("activate"),
                 "handle_action": prov.get("handle_action"),
-                "preview": prov.get("preview") or getattr(plugin.get("module"), "preview", None),
                 "showWhen": prov.get("showWhen", manifest.get("showWhen", "always")),
             }
             if not callable(entry["search"]) or not callable(entry["activate"]):

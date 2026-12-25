@@ -153,28 +153,6 @@ def search(query: str, ctx: dict) -> list[dict]:
             break
     return results
 
-
-def preview(payload: dict, ctx: dict) -> dict:
-    """Declarative preview for the selected tmux session."""
-    name = str(payload.get("name", ""))
-    session = None
-    for s in _sessions():
-        if s.get("name") == name:
-            session = s
-            break
-    if session is None:
-        session = payload
-    return {
-        "title": f"tmux: {name}",
-        "kv": [
-            {"k": "Session", "v": name},
-            {"k": "Windows", "v": str(session.get("windows", ""))},
-            {"k": "Attached", "v": "yes" if session.get("attached") else "no"},
-            {"k": "Last activity", "v": str(session.get("activity", ""))},
-        ],
-    }
-
-
 def _terminal_attach_argv(name: str) -> list[str] | None:
     kitty = shutil.which("kitty")
     if kitty:

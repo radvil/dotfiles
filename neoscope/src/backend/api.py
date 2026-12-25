@@ -116,7 +116,6 @@ class PluginAPI:
                 "search": getattr(provider, "search", None),
                 "activate": getattr(provider, "activate", None),
                 "handle_action": getattr(provider, "handle_action", None),
-                "preview": getattr(provider, "preview", None),
                 "showWhen": getattr(provider, "showWhen", None),
             }
         entry = dict(provider)
