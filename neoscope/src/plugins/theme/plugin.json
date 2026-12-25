@@ -1,0 +1,14 @@
+{
+  "id": "theme",
+  "name": "Theme",
+  "version": "1.0.0",
+  "api": 1,
+  "enabled": true,
+  "description": "Switch neoscope colorscheme. Trigger: /theme or theme <name>. Enter applies the selected colorscheme.",
+  "icon": "preferences-desktop-color",
+  "searchBarIcon": "preferences-desktop-color",
+  "showWhen": "always",
+  "options": {
+    "limit": 12
+  }
+}

@@ -91,9 +91,10 @@ def _load_daemon_classes():
         def __init__(self):
             super().__init__()
             self.config = load_config()
-            self.schemes = load_colorschemes()
             self.apps = load_desktop_apps()
+            # Load plugins first so plugin-registered themes are available.
             self.plugins = load_plugins(self.config)
+            self.schemes = load_colorschemes()
             self._system_palette = read_kde_palette()
             self._visible = False
             self._buffer = ""
@@ -166,8 +167,9 @@ def _load_daemon_classes():
             cmd = msg.get("cmd")
             if cmd == "reload_config":
                 self.config = load_config()
-                self.schemes = load_colorschemes()
+                # Load plugins first so plugin-registered themes are available.
                 self.plugins = load_plugins(self.config)
+                self.schemes = load_colorschemes()
                 self.paletteChanged.emit()
                 return {"ok": True}
             if cmd == "clear_cache":

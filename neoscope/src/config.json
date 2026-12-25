@@ -1,6 +1,6 @@
 {
   "followSystem": false,
-  "activeColorscheme": "tokyonight",
+  "activeColorscheme": "catppuccin",
   "bufferTimeoutMs": 2000,
   "maxResults": 12,
   "searchPosition": "center",
@@ -33,6 +33,9 @@
       "enabled": true
     },
     "tmux": {
+      "enabled": true
+    },
+    "theme": {
       "enabled": true
     }
   }

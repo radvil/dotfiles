@@ -5,28 +5,19 @@ import logging
 import os
 import tempfile
 
-from .paths import BASE_DIR, CONFIG_PATH, SCHEME_DIR
+from .paths import BASE_DIR, CONFIG_PATH
+from . import themes
 
 logger = logging.getLogger("neoscope")
 
 
 def load_colorschemes() -> dict[str, dict]:
-    schemes: dict[str, dict] = {}
-    if not SCHEME_DIR.exists():
-        return schemes
-    for p in sorted(SCHEME_DIR.glob("*.json")):
-        try:
-            data = json.loads(p.read_text(encoding="utf-8"))
-            if not isinstance(data, dict):
-                logger.warning("Skipping colorscheme %s: expected JSON object", p)
-                continue
-            key = p.stem.lower()
-            data.setdefault("name", key)
-            schemes[key] = data
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-            logger.warning("Skipping colorscheme %s: %s", p, exc)
-            continue
-    return schemes
+    """Load builtin themes into the registry and return all registered palettes.
+
+    Plugin-registered themes are included if plugins have been loaded.
+    """
+    themes.load_builtin_themes()
+    return themes.all_palettes()
 
 
 def load_config() -> dict:

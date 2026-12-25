@@ -3,7 +3,7 @@ return {
   name = "Wkwk.Lovi",
   main = "lovi",
   -- enabled = false,
-  dev = false,
+  dev = true,
   lazy = false,
   priority = 9997,
   opts = {

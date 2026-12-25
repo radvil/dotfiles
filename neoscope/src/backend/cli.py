@@ -113,12 +113,16 @@ def main() -> None:
 
         run_daemon()
     elif args.command == "list-colorschemes":
+        from .plugins import load_plugins
+        load_plugins(load_config())
         for name in load_colorschemes():
             print(name)
     elif args.command == "toggle":
         ipc_or_exit({"cmd": "toggle", "seed": args.seed})
     elif args.command == "set-colorscheme":
         name = args.name.lower()
+        from .plugins import load_plugins
+        load_plugins(load_config())
         schemes = load_colorschemes()
         if name not in schemes:
             print(

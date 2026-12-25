@@ -17,7 +17,8 @@ style = "Regular"
 [window]
 dynamic_padding = false
 blur = true
-opacity = 0.81
+opacity = 0.85
+#opacity = 100
 dimensions = { columns = 120, lines = 30 }
 # dimensions                = { columns = 230, lines = 48 }
 # padding                   = { x = 4, y = 4 }

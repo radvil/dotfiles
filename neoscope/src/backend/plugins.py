@@ -9,6 +9,8 @@ import logging
 import os
 
 from .paths import PLUGINS_DIR
+from . import themes as _themes
+from .api import PluginAPI
 
 logger = logging.getLogger("neoscope")
 
@@ -30,6 +32,8 @@ def load_plugins(cfg: dict) -> dict[str, dict]:
     Broken, incompatible, or disabled plugins are skipped with a
     warning; a bad plugin must never take the daemon down.
     """
+    _themes.load_builtin_themes()
+    _themes.clear_plugin_themes()
     plugins: dict[str, dict] = {}
     if not PLUGINS_DIR.is_dir():
         return plugins
@@ -78,15 +82,38 @@ def load_plugins(cfg: dict) -> dict[str, dict]:
         except Exception as exc:  # noqa: BLE001 - isolate broken plugins
             logger.warning("Skipping plugin %s: import failed: %s", plugin_id, exc)
             continue
-        if not callable(getattr(module, "search", None)) or not callable(
-            getattr(module, "activate", None)
-        ):
-            logger.warning(
-                "Skipping plugin %s: plugin.py must define search() and activate()",
-                plugin_id,
-            )
-            continue
-        plugins[plugin_id] = {"manifest": manifest, "module": module, "dir": plugin_dir}
+        # Plugin setup hook (lazy.nvim-like): lets a plugin register themes/capabilities.
+        api = PluginAPI(plugin_id, manifest, plugin_dir)
+        setup = getattr(module, "setup", None)
+        if callable(setup):
+            try:
+                setup(api)
+            except Exception as exc:  # noqa: BLE001 - isolate broken plugins
+                logger.warning("Plugin %s setup() failed: %s", plugin_id, exc)
+        # Declarative themes: THEMES = {"name": {palette...}, ...}
+        decl = getattr(module, "THEMES", None)
+        if isinstance(decl, dict):
+            for name, palette in decl.items():
+                if isinstance(name, str) and isinstance(palette, dict):
+                    api.register_theme(name, palette)
+
+        has_search = callable(getattr(module, "search", None))
+        has_activate = callable(getattr(module, "activate", None))
+        if not (has_search and has_activate):
+            # Allow theme-only / capability-only plugins (no search UI).
+            if setup is not None or isinstance(decl, dict):
+                if not has_search:
+                    module.search = lambda query, ctx: []  # type: ignore[attr-defined]
+                if not has_activate:
+                    module.activate = lambda payload, ctx, secondary=False: None  # type: ignore[attr-defined]
+            else:
+                logger.warning(
+                    "Skipping plugin %s: plugin.py must define search() and activate()",
+                    plugin_id,
+                )
+                continue
+
+        plugins[plugin_id] = {"manifest": manifest, "module": module, "dir": plugin_dir, "api": api}
     return plugins
 
 
