@@ -1,7 +1,7 @@
 """Theme/colorscheme switcher plugin for neoscope.
 
-Trigger: ``/theme`` or ``theme`` (list colorschemes),
-         ``/theme <name>`` / ``theme <name>`` (filter).
+Trigger: ``/theme`` (or ``/themes``) to list colorschemes,
+         ``/theme <name>`` to filter.
 
 Enter applies the selected colorscheme (sets followSystem=false).
 Also offers a "Follow system colors" option.
@@ -36,9 +36,9 @@ def _get_api() -> PluginAPI:
 def _extract(query: str) -> str | None:
     q = query.strip()
     lowered = q.lower()
-    if lowered in ("/theme", "theme", "/themes", "themes"):
+    if lowered in ("/theme", "/themes"):
         return ""
-    for prefix in ("/theme ", "/themes ", "theme ", "themes ", "/theme:", "theme:"):
+    for prefix in ("/theme ", "/themes ", "/theme:", "/themes:"):
         if lowered.startswith(prefix):
             return q[len(prefix):].strip()
     return None

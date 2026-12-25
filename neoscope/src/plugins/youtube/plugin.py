@@ -24,7 +24,6 @@ logger = logging.getLogger("neoscope.plugin.youtube")
 
 DEFAULT_URL = "https://www.youtube.com/results?search_query={query}"
 _PREFIXES = ("/yt ", "/youtube ", "/yt:", "/youtube:")
-_LEGACY_PREFIXES = ("yt ", "youtube ", "yt:", "youtube:")
 
 # Executable basename fragments -> private-mode flag.
 _PRIVATE_FLAGS = (
@@ -36,7 +35,7 @@ _PRIVATE_FLAGS = (
 def _strip_prefix(query: str) -> str | None:
     q = query.strip()
     lowered = q.lower()
-    for prefix in _PREFIXES + _LEGACY_PREFIXES:
+    for prefix in _PREFIXES:
         if lowered.startswith(prefix):
             return q[len(prefix):].strip()
     return None

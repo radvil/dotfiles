@@ -8,8 +8,8 @@ Qt/D-Bus library is needed in this plugin:
   - Run(matchId, actionId)        ("" = default action = activate)
   - Actions()                    (empty here, so "" is the default)
 
-Trigger: ``/w`` (or ``/win``/``/window``; legacy ``win``/``w/``) list all,
-or ``/w <words>`` filtered. Enter focuses the selected window. KDE Plasma only: without KWin on the
+Trigger: ``/w`` (or ``/win``/``/window``) list all, or ``/w <words>``
+filtered. Enter focuses the selected window. KDE Plasma only: without KWin on the
 bus the plugin yields no results (dormant). See docs/plugin.md §9h.
 """
 
@@ -38,9 +38,9 @@ def _busctl() -> str | None:
 def _extract(query: str) -> str | None:
     q = query.strip()
     lowered = q.lower()
-    if lowered in ("/w", "/win", "/window", "win", "window", "w/"):
+    if lowered in ("/w", "/win", "/window"):
         return ""
-    for prefix in ("/w ", "/win ", "/window ", "win ", "window ", "win:", "window:", "w/"):
+    for prefix in ("/w ", "/win ", "/window ", "/win:", "/window:"):
         if lowered.startswith(prefix):
             return q[len(prefix):].strip()
     return None

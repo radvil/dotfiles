@@ -46,14 +46,14 @@ _pending: dict[str, tuple[float, str, str]] = {}
 # Own allowlisted defaults. `argv: None` marks the special Clear Cache action.
 _DEFAULT_COMMANDS = [
     {"id": "reboot", "title": "Reboot", "description": "Restart the system",
-     "dangerous": True, "argv": ["systemctl", "reboot"]},
+     "dangerous": True, "argv": ["systemctl", "reboot"], "icon": "system-reboot"},
     {"id": "poweroff", "title": "Power Off", "description": "Shut down the system",
-     "dangerous": True, "argv": ["systemctl", "poweroff"]},
+     "dangerous": True, "argv": ["systemctl", "poweroff"], "icon": "system-shutdown"},
     {"id": "lockscreen", "title": "Lock Screen", "description": "Lock the current session",
-     "dangerous": True, "argv": ["loginctl", "lock-session"]},
+     "dangerous": True, "argv": ["loginctl", "lock-session"], "icon": "system-lock-screen"},
     {"id": "clear-cache", "title": "Clear Cache",
      "description": "Clear plugin caches and rebuild app index",
-     "dangerous": False, "argv": None},
+     "dangerous": False, "argv": None, "icon": "edit-clear-history"},
 ]
 _BY_ID = {cmd["id"]: cmd for cmd in _DEFAULT_COMMANDS}
 _DANGEROUS_IDS = {cmd["id"] for cmd in _DEFAULT_COMMANDS if cmd.get("dangerous")}
@@ -173,6 +173,9 @@ def _commands(ctx: dict) -> list[dict]:
                 "description": str(item.get("description") or (meta["description"] if meta else "")),
                 "dangerous": bool(item.get("dangerous")),
             }
+            icon = item.get("icon") or (meta.get("icon") if meta else None)
+            if icon:
+                found[qid]["icon"] = str(icon)
     order = []
     for meta in _DEFAULT_COMMANDS:  # own defaults first, in declared order
         qid = _qualified(meta["id"], "commandline")
@@ -183,6 +186,8 @@ def _commands(ctx: dict) -> list[dict]:
                 "title": meta["title"], "description": meta["description"],
                 "dangerous": meta["dangerous"],
             }
+        if meta.get("icon") and not entry.get("icon"):
+            entry["icon"] = meta["icon"]
         entry["qualified"] = qid
         entry["plugin"] = "commandline"
         order.append(entry)
@@ -214,7 +219,7 @@ def search(query: str, ctx: dict) -> list[dict]:
     for cmd in commands:
         armed = _pending.get(cmd["qualified"])
         if armed is not None:
-            return [{
+            result = {
                 "title": f"Confirm: {cmd['title']}?",
                 "subtitle": f"Press Enter again to execute · {cmd['description']}",
                 "badges": ["⚠ Danger"],
@@ -227,7 +232,10 @@ def search(query: str, ctx: dict) -> list[dict]:
                     "confirm": True,
                     "nonce": armed[1],
                 },
-            }]
+            }
+            if cmd.get("icon"):
+                result["icon"] = cmd["icon"]
+            return [result]
 
     results = []
     for cmd in commands:
@@ -246,6 +254,8 @@ def search(query: str, ctx: dict) -> list[dict]:
                 "confirm": False,
             },
         }
+        if cmd.get("icon"):
+            result["icon"] = cmd["icon"]
         if cmd["dangerous"]:
             result["badges"] = ["⚠ Danger"]
             result["ui"] = {"row": {"badgeTone": "warning"}}
