@@ -50,6 +50,9 @@
     "theme": {
       "enabled": true,
       "limit": 12
+    },
+    "qmlslot-demo": {
+      "enabled": false
     }
   }
 }
