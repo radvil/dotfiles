@@ -32,3 +32,8 @@ flatpak/src/apps.zip
 
 # Python bytecode
 __pycache__/
+
+# Custom agent workflow
+.team/
+CLAUDE.md
+AGENTS.md
