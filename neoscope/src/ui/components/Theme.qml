@@ -21,9 +21,13 @@ QtObject {
     // Palette roles
     readonly property color panelBg: pal.bg
     readonly property color fieldBg: pal.surface
+    readonly property color surface: pal.surface
+    readonly property color fg: pal.fg
     readonly property color fgColor: pal.fg
+    readonly property color muted: pal.muted
     readonly property color mutedColor: pal.muted
     readonly property color accentColor: pal.accent
+    readonly property color border: Qt.rgba(pal.border.r, pal.border.g, pal.border.b, 0.45)
     readonly property color borderColor: Qt.rgba(pal.border.r, pal.border.g, pal.border.b, 0.45)
 
     // Detect dark vs light from panel background luminance
@@ -38,4 +42,8 @@ QtObject {
     readonly property color itemHoverBg: isDarkTheme
         ? Qt.tint(panelBg, Qt.rgba(1, 1, 1, 0.07))
         : Qt.tint(panelBg, Qt.rgba(0, 0, 0, 0.045))
+
+    function withAlpha(c, a) {
+        return Qt.rgba(c.r, c.g, c.b, a)
+    }
 }

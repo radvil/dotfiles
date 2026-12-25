@@ -335,5 +335,6 @@ Window {
             onEntryActivated: (entry) => backend.launchResult(entry, false)
             onEntryHovered: (index) => root.selectedIndex = index
         }
+
     }
 }

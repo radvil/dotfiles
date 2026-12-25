@@ -5,6 +5,7 @@ and config commands work without PyQt6 installed.
 """
 
 import argparse
+import json
 import logging
 import os
 import shutil
@@ -85,6 +86,12 @@ def main() -> None:
     sub.add_parser("clear-cache")
     sub.add_parser("flush")
     sub.add_parser("list-colorschemes")
+    sub.add_parser("commands")
+    sub.add_parser("plugins")
+
+    p_cmd = sub.add_parser("command")
+    p_cmd.add_argument("name")
+    p_cmd.add_argument("cmd_args", nargs="*", default=[])
 
     p_buf = sub.add_parser("buffer-key")
     p_buf.add_argument("key")
@@ -154,6 +161,53 @@ def main() -> None:
         print("Config and plugins reloaded")
     elif args.command == "clear-cache":
         _clear_cache()
+    elif args.command == "commands":
+        resp = ipc_or_exit({"cmd": "commands"})
+        for item in resp.get("commands", []) or []:
+            name = item.get("id", "")
+            desc = item.get("description", "")
+            plugin = item.get("plugin", "")
+            label = f"{name} ({plugin})" if plugin else name
+            print(f"{label}\t{desc}" if desc else label)
+    elif args.command == "command":
+        cmd_args = {}
+        for token in args.cmd_args:
+            if "=" in token:
+                k, v = token.split("=", 1)
+                cmd_args[k] = v
+            else:
+                cmd_args.setdefault("args", []).append(token)
+        resp = ipc_or_exit({"cmd": "command", "name": args.name, "args": cmd_args})
+        result = resp.get("result")
+        if result is not None:
+            if isinstance(result, (dict, list)):
+                print(json.dumps(result, indent=2))
+            else:
+                print(result)
+    elif args.command == "plugins":
+        from .plugins import load_plugins
+        from . import themes as _themes
+        cfg = load_config()
+        plugins = load_plugins(cfg)
+        for pid, plugin in plugins.items():
+            manifest = plugin.get("manifest") or {}
+            name = manifest.get("name", pid)
+            ver = manifest.get("version", "")
+            show = manifest.get("showWhen", "always")
+            providers = plugin.get("search_providers") or []
+            api = plugin.get("api")
+            cmds = len(getattr(api, "commands", []) or [])
+            actions = len(getattr(api, "actions", []) or [])
+            kbs = len(getattr(api, "keybindings", []) or [])
+            parts = [f"{pid} - {name}"]
+            if ver:
+                parts[0] += f" v{ver}"
+            meta = [f"showWhen={show}", f"providers={len(providers)}"]
+            if cmds: meta.append(f"commands={cmds}")
+            if actions: meta.append(f"actions={actions}")
+            if kbs: meta.append(f"keybindings={kbs}")
+            print(parts[0])
+            print("  " + ", ".join(meta))
     elif args.command == "buffer-key":
         ipc_or_exit({"cmd": "buffer_key", "key": args.key})
     elif args.command == "flush":

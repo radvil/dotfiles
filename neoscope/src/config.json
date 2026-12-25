@@ -1,21 +1,27 @@
 {
   "followSystem": false,
-  "activeColorscheme": "catppuccin",
+  "activeColorscheme": "tokyonight",
   "bufferTimeoutMs": 2000,
   "maxResults": 12,
   "searchPosition": "center",
   "plugins": {
     "google": {
-      "enabled": true
+      "enabled": true,
+      "url": "https://www.google.com/search?q={query}"
     },
     "calculator": {
       "enabled": true
     },
     "converter": {
-      "enabled": true
+      "enabled": true,
+      "currency": true,
+      "defaultCurrency": "USD",
+      "ratesUrl": "https://open.er-api.com/v6/latest/USD",
+      "refreshSeconds": 3600
     },
     "youtube": {
-      "enabled": true
+      "enabled": true,
+      "url": "https://www.youtube.com/results?search_query={query}"
     },
     "color": {
       "enabled": true
@@ -27,16 +33,20 @@
       "enabled": true
     },
     "window": {
-      "enabled": true
+      "enabled": true,
+      "limit": 8
     },
     "audio": {
-      "enabled": true
+      "enabled": true,
+      "limit": 8
     },
     "tmux": {
-      "enabled": true
+      "enabled": true,
+      "limit": 8
     },
     "theme": {
-      "enabled": true
+      "enabled": true,
+      "limit": 12
     }
   }
 }

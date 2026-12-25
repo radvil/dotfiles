@@ -1,0 +1,10 @@
+{
+  "id": "theme-rosepine",
+  "name": "Rosepine Theme",
+  "version": "1.0.0",
+  "api": 1,
+  "enabled": true,
+  "description": "Registers the rosepine colorscheme via the neoscope theme API.",
+  "icon": "preferences-desktop-color",
+  "showWhen": "always"
+}

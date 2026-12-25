@@ -15,8 +15,7 @@ import threading
 import time
 from urllib.parse import unquote
 
-from .apps import load_desktop_apps
-from .config import load_colorschemes, load_config, save_config
+from .config import save_config
 from .palette import read_kde_palette
 from .paths import (
     BUFFER_PATH,
@@ -28,8 +27,8 @@ from .paths import (
 from .plugins import (
     _normalize_plugin_result,
     _plugin_config_section,
-    load_plugins,
 )
+from .runtime import resolve_runtime
 
 logger = logging.getLogger("neoscope")
 
@@ -90,11 +89,12 @@ def _load_daemon_classes():
 
         def __init__(self):
             super().__init__()
-            self.config = load_config()
-            self.apps = load_desktop_apps()
-            # Load plugins first so plugin-registered themes are available.
-            self.plugins = load_plugins(self.config)
-            self.schemes = load_colorschemes()
+            # Resolve plugins + merged config + registries before UI wiring.
+            self.rt = resolve_runtime(load_apps=True)
+            self.config = self.rt.config
+            self.apps = self.rt.apps
+            self.plugins = self.rt.plugins
+            self.schemes = self.rt.schemes
             self._system_palette = read_kde_palette()
             self._visible = False
             self._buffer = ""
@@ -166,10 +166,11 @@ def _load_daemon_classes():
         def _handle_ipc(self, msg: dict) -> dict:
             cmd = msg.get("cmd")
             if cmd == "reload_config":
-                self.config = load_config()
-                # Load plugins first so plugin-registered themes are available.
-                self.plugins = load_plugins(self.config)
-                self.schemes = load_colorschemes()
+                # Re-resolve plugins + merged config (apps unchanged).
+                self.rt = resolve_runtime(load_apps=False)
+                self.config = self.rt.config
+                self.plugins = self.rt.plugins
+                self.schemes = self.rt.schemes
                 self.paletteChanged.emit()
                 return {"ok": True}
             if cmd == "clear_cache":
@@ -189,6 +190,35 @@ def _load_daemon_classes():
                             "Plugin %s clear_cache failed: %s", plugin_id, exc
                         )
                 return {"ok": True, "cleared": cleared, "sizes": sizes}
+            if cmd == "commands":
+                return {
+                    "ok": True,
+                    "commands": [
+                        {
+                            "id": c.get("id", ""),
+                            "plugin": c.get("plugin", ""),
+                            "description": c.get("description", ""),
+                        }
+                        for c in self.rt.commands.values()
+                    ],
+                }
+            if cmd == "command":
+                name = msg.get("name")
+                if not isinstance(name, str) or not name:
+                    return {"ok": False, "error": "missing command name"}
+                entry = self.rt.commands.get(name)
+                if not isinstance(entry, dict) or not callable(entry.get("handler")):
+                    return {"ok": False, "error": f"unknown command: {name}"}
+                args = msg.get("args") if isinstance(msg.get("args"), dict) else {}
+                ctx = {"config": self.config, "plugins": list(self.plugins.keys())}
+                try:
+                    result = entry["handler"](args, ctx)
+                except Exception as exc:  # noqa: BLE001 - isolate plugins
+                    logger.warning("Command %s failed: %s", name, exc)
+                    return {"ok": False, "error": str(exc)}
+                if isinstance(result, dict):
+                    return {"ok": True, "result": result}
+                return {"ok": True, "result": result}
             if cmd == "open":
                 seed = msg.get("seed", "")
                 self._visible = True
@@ -279,7 +309,20 @@ def _load_daemon_classes():
 
         @pyqtSlot(result="QString")
         def searchPosition(self):
-            return str(self.config.get("searchPosition", "center"))
+            # user config wins over plugin layout hints
+            if isinstance(self.config.get("searchPosition"), str):
+                return str(self.config.get("searchPosition"))
+            hint = self.rt.layout_hints.get("searchPosition")
+            return str(hint) if isinstance(hint, str) else "center"
+
+        @pyqtSlot(result="QVariantMap")
+        def layoutHints(self):
+            merged = dict(self.rt.layout_hints)
+            # explicit config keys override hints
+            for key in ("searchPosition", "maxResults"):
+                if key in self.config:
+                    merged[key] = self.config[key]
+            return merged
 
         @pyqtSlot(bool)
         def setFollowSystem(self, enabled: bool):
@@ -339,21 +382,12 @@ def _load_daemon_classes():
                 }
                 for _score, app in scored[:limit]
             ]
-            # Plugin results follow app results. Always-visible
-            # plugins run first (discovery order); no_results
-            # fallbacks only appear if nothing matched yet — so an
-            # explicit prefix result (e.g. yt …) suppresses Google.
-            ordered_plugins = [
-                p
-                for p in self.plugins.values()
-                if p["manifest"].get("showWhen", "always") != "no_results"
-            ] + [
-                p
-                for p in self.plugins.values()
-                if p["manifest"].get("showWhen", "always") == "no_results"
-            ]
-            for plugin in ordered_plugins:
-                manifest = plugin["manifest"]
+            # Plugin results follow app results. Search providers are
+            # resolved before UI (runtime): always-visible first, then
+            # no_results fallbacks (only when nothing matched yet).
+            for provider in self.rt.search_providers:
+                plugin = provider["plugin"]
+                manifest = provider["manifest"]
                 if manifest.get("showWhen", "always") == "no_results" and results:
                     continue
                 ctx = {
@@ -364,7 +398,7 @@ def _load_daemon_classes():
                     ),
                 }
                 try:
-                    items = plugin["module"].search(raw_q, ctx)
+                    items = provider["search"](raw_q, ctx)
                 except Exception as exc:  # noqa: BLE001 - isolate plugins
                     logger.warning(
                         "Plugin %s search failed: %s", manifest["id"], exc
@@ -373,7 +407,7 @@ def _load_daemon_classes():
                 if not isinstance(items, list):
                     continue
                 for item in items:
-                    normalized = _normalize_plugin_result(item, plugin)
+                    normalized = _normalize_plugin_result(item, plugin, provider_id=str(provider.get("id", "")))
                     if normalized is not None:
                         results.append(normalized)
             return results
@@ -397,6 +431,24 @@ def _load_daemon_classes():
                 except OSError as exc:
                     logger.warning("Failed to launch %r: %s", argv[0], exc)
 
+        def _find_provider(self, plugin_id: str, provider_id: str = ""):
+            """Resolve a search provider by plugin/provider id (fallback: module)."""
+            plugin = self.plugins.get(plugin_id)
+            if plugin is None:
+                return None, None
+            provider = None
+            for prov in self.rt.search_providers:
+                if prov.get("manifest", {}).get("id") == plugin_id:
+                    if not provider_id or str(prov.get("id")) == provider_id:
+                        provider = prov
+                        break
+            if provider is None:
+                for prov in self.rt.search_providers:
+                    if prov.get("manifest", {}).get("id") == plugin_id:
+                        provider = prov
+                        break
+            return plugin, provider
+
         @pyqtSlot(str)
         def launch(self, cmd: str):
             self._launch_command(cmd)
@@ -406,7 +458,9 @@ def _load_daemon_classes():
         @pyqtSlot("QVariantMap", bool)
         def launchResult(self, result: dict, secondary: bool = False):
             if result.get("kind") == "plugin":
-                plugin = self.plugins.get(result.get("plugin", ""))
+                plugin_id = str(result.get("plugin", ""))
+                provider_id = str(result.get("provider", plugin_id))
+                plugin, provider = self._find_provider(plugin_id, provider_id)
                 if plugin is not None:
                     manifest = plugin["manifest"]
                     ctx = {
@@ -417,18 +471,19 @@ def _load_daemon_classes():
                         ),
                     }
                     payload = result.get("payload") or {}
+                    activate_fn = (provider or {}).get("activate") or getattr(plugin.get("module"), "activate", None)
+                    if callable(activate_fn):
+                        def run(activate_fn=activate_fn, payload=payload, ctx=ctx, secondary=secondary, manifest=manifest):
+                            try:
+                                activate_fn(payload, ctx, secondary)
+                            except Exception as exc:  # noqa: BLE001 - isolate plugins
+                                logger.warning(
+                                    "Plugin %s activate failed: %s",
+                                    manifest["id"],
+                                    exc,
+                                )
 
-                    def run(plugin=plugin, payload=payload, ctx=ctx, secondary=secondary):
-                        try:
-                            plugin["module"].activate(payload, ctx, secondary)
-                        except Exception as exc:  # noqa: BLE001 - isolate plugins
-                            logger.warning(
-                                "Plugin %s activate failed: %s",
-                                plugin["manifest"]["id"],
-                                exc,
-                            )
-
-                    threading.Thread(target=run, daemon=True).start()
+                        threading.Thread(target=run, daemon=True).start()
             else:
                 payload = result.get("payload") or {}
                 self._launch_command(str(payload.get("exec", "")))
@@ -440,13 +495,24 @@ def _load_daemon_classes():
             """Action bound to `combo` by the result's plugin, or ""."""
             if result.get("kind") != "plugin":
                 return ""
-            plugin = self.plugins.get(result.get("plugin", ""))
+            plugin_id = str(result.get("plugin", ""))
+            wanted = combo.lower().replace(" ", "")
+            # Resolved contribution registry (includes manifest keybindings).
+            for kb in self.rt.keybindings:
+                if kb.get("plugin") != plugin_id:
+                    continue
+                if kb.get("scope", "results") != "results":
+                    continue
+                bound = str(kb.get("combo", "")).lower().replace(" ", "")
+                if bound == wanted:
+                    return str(kb.get("action", ""))
+            # Fallback: manifest keybindings (legacy).
+            plugin = self.plugins.get(plugin_id)
             if plugin is None:
                 return ""
             bindings = plugin["manifest"].get("keybindings")
             if not isinstance(bindings, dict):
                 return ""
-            wanted = combo.lower().replace(" ", "")
             for action, bound in bindings.items():
                 if isinstance(bound, str) and bound.lower().replace(" ", "") == wanted:
                     return str(action)
@@ -460,28 +526,136 @@ def _load_daemon_classes():
             """
             if result.get("kind") != "plugin":
                 return False
-            plugin = self.plugins.get(result.get("plugin", ""))
+            plugin_id = str(result.get("plugin", ""))
+            provider_id = str(result.get("provider", plugin_id))
+            plugin, provider = self._find_provider(plugin_id, provider_id)
             if plugin is None:
                 return False
-            hook = getattr(plugin["module"], "handle_action", None)
-            if not callable(hook):
-                return False
+            hook = (provider or {}).get("handle_action") or getattr(plugin.get("module"), "handle_action", None)
             manifest = plugin["manifest"]
             ctx = {
                 "action": action,
                 "options": manifest.get("options") or {},
                 "config": _plugin_config_section(self.config, manifest["id"]),
             }
+            payload = result.get("payload") or {}
+            if callable(hook):
+                try:
+                    return bool(hook(action, payload, ctx))
+                except Exception as exc:  # noqa: BLE001 - isolate plugins
+                    logger.warning(
+                        "Plugin %s handle_action(%s) failed: %s",
+                        manifest["id"],
+                        action,
+                        exc,
+                    )
+                    return False
+            # Fallback: registered action handler (api.register_action).
+            action_entry = self.rt.actions.get(f"{plugin_id}:{action}") or self.rt.actions.get(action)
+            if isinstance(action_entry, dict) and action_entry.get("plugin") == plugin_id:
+                handler = action_entry.get("handler")
+                if callable(handler):
+                    try:
+                        return bool(handler(action, payload, ctx))
+                    except Exception as exc:  # noqa: BLE001 - isolate plugins
+                        logger.warning(
+                            "Plugin %s action(%s) failed: %s",
+                            manifest["id"],
+                            action,
+                            exc,
+                        )
+                        return False
+            return False
+
+        def _normalize_preview(self, preview: object) -> dict:
+            empty = {"visible": False, "title": "", "body": "", "lines": [], "kv": [], "image": "", "format": ""}
+            if not isinstance(preview, dict):
+                return empty
+            title = str(preview.get("title", "") or "")
+            body = str(preview.get("body", "") or "")
+            image = str(preview.get("image", "") or "")
+            fmt = str(preview.get("format", "") or "")
+            lines = preview.get("lines") or []
+            if not isinstance(lines, list):
+                lines = []
+            lines = [str(x) for x in lines if str(x).strip()]
+            kv = preview.get("kv") or preview.get("fields") or []
+            norm_kv = []
+            if isinstance(kv, list):
+                for item in kv:
+                    if isinstance(item, dict):
+                        k = str(item.get("k", item.get("key", "")) or "")
+                        v = str(item.get("v", item.get("value", "")) or "")
+                        if k or v:
+                            norm_kv.append({"k": k, "v": v})
+            visible = bool(title or body or lines or norm_kv or image)
+            return {"visible": visible, "title": title, "body": body, "lines": lines, "kv": norm_kv, "image": image, "format": fmt}
+
+        @pyqtSlot("QVariantMap", result="QVariantList")
+        def actionsForResult(self, result: dict) -> list:
+            """Return declarative actions available for a result."""
+            actions = []
+            if not isinstance(result, dict):
+                return actions
+            if result.get("kind") == "app":
+                actions.append({"id": "launch", "label": "Launch", "combo": "Enter"})
+                return actions
+            plugin_id = str(result.get("plugin", ""))
+            actions.append({"id": "activate", "label": "Run", "combo": "Enter"})
+            actions.append({"id": "activate-secondary", "label": "Run (secondary)", "combo": "Alt+Enter"})
+            seen = set()
+            for kb in self.rt.keybindings:
+                if kb.get("plugin") != plugin_id:
+                    continue
+                action = str(kb.get("action", ""))
+                combo = str(kb.get("combo", ""))
+                key = (action.lower(), combo.lower())
+                if not action or key in seen:
+                    continue
+                seen.add(key)
+                actions.append({"id": action, "label": action.replace("_", " ").title(), "combo": combo})
+            return actions
+
+        @pyqtSlot("QVariantMap", result="QVariantMap")
+        def previewForResult(self, result: dict) -> dict:
+            """Return a declarative preview payload for the selected result.
+
+            Shape: {visible,title,body,lines,kv,image,format}
+            Providers/plugins may supply preview via:
+            - result.preview = {...}
+            - provider/module preview(payload, ctx) -> dict
+            """
+            empty = {"visible": False, "title": "", "body": "", "lines": [], "kv": [], "image": "", "format": ""}
+            if not isinstance(result, dict):
+                return empty
+            preview = result.get("preview")
+            if isinstance(preview, dict):
+                out = self._normalize_preview(preview)
+                if out.get("visible"):
+                    return out
+
+            if result.get("kind") != "plugin":
+                return empty
+
+            plugin_id = str(result.get("plugin", ""))
+            provider_id = str(result.get("provider", plugin_id))
+            plugin, provider = self._find_provider(plugin_id, provider_id)
+            if plugin is None:
+                return empty
+            hook = (provider or {}).get("preview") or getattr(plugin.get("module"), "preview", None)
+            if not callable(hook):
+                return empty
+            manifest = plugin["manifest"]
+            ctx = {
+                "options": manifest.get("options") or {},
+                "config": _plugin_config_section(self.config, manifest["id"]),
+            }
             try:
-                return bool(hook(action, result.get("payload") or {}, ctx))
+                out = hook(result.get("payload") or {}, ctx)
             except Exception as exc:  # noqa: BLE001 - isolate plugins
-                logger.warning(
-                    "Plugin %s handle_action(%s) failed: %s",
-                    manifest["id"],
-                    action,
-                    exc,
-                )
-                return False
+                logger.warning("Plugin %s preview failed: %s", manifest["id"], exc)
+                return empty
+            return self._normalize_preview(out)
 
     return ThemeIconProvider, Backend
 

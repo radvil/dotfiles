@@ -99,13 +99,16 @@ def load_plugins(cfg: dict) -> dict[str, dict]:
 
         has_search = callable(getattr(module, "search", None))
         has_activate = callable(getattr(module, "activate", None))
+        is_capability_only = False
         if not (has_search and has_activate):
             # Allow theme-only / capability-only plugins (no search UI).
             if setup is not None or isinstance(decl, dict):
+                is_capability_only = True
                 if not has_search:
                     module.search = lambda query, ctx: []  # type: ignore[attr-defined]
                 if not has_activate:
                     module.activate = lambda payload, ctx, secondary=False: None  # type: ignore[attr-defined]
+                has_search = has_activate = True
             else:
                 logger.warning(
                     "Skipping plugin %s: plugin.py must define search() and activate()",
@@ -113,7 +116,25 @@ def load_plugins(cfg: dict) -> dict[str, dict]:
                 )
                 continue
 
-        plugins[plugin_id] = {"manifest": manifest, "module": module, "dir": plugin_dir, "api": api}
+        # Collect search providers: explicit (setup) or legacy auto-adapt.
+        providers = list(api.search_providers)
+        if not providers and not is_capability_only and has_search and has_activate:
+            providers = [{
+                "id": plugin_id,
+                "search": module.search,
+                "activate": module.activate,
+                "handle_action": getattr(module, "handle_action", None),
+                "preview": getattr(module, "preview", None),
+                "showWhen": manifest.get("showWhen", "always"),
+            }]
+
+        plugins[plugin_id] = {
+            "manifest": manifest,
+            "module": module,
+            "dir": plugin_dir,
+            "api": api,
+            "search_providers": providers,
+        }
     return plugins
 
 
@@ -128,7 +149,7 @@ def _resolve_plugin_asset(plugin: dict, value: object) -> str:
     return value
 
 
-def _normalize_plugin_result(item: object, plugin: dict) -> dict | None:
+def _normalize_plugin_result(item: object, plugin: dict, provider_id: str = "") -> dict | None:
     if not isinstance(item, dict):
         return None
     title = item.get("title")
@@ -144,12 +165,27 @@ def _normalize_plugin_result(item: object, plugin: dict) -> dict | None:
         plugin, item.get("searchBarIcon") or manifest.get("searchBarIcon", "")
     )
     payload = item.get("payload")
-    return {
+    badge = item.get("badge")
+    badges = item.get("badges")
+    if not isinstance(badges, list):
+        badges = [badge] if isinstance(badge, str) and badge else []
+    else:
+        badges = [str(b) for b in badges if str(b).strip()]
+    result = {
         "kind": "plugin",
         "plugin": manifest["id"],
+        "provider": provider_id or manifest["id"],
         "title": title,
         "subtitle": str(item.get("subtitle", "")),
         "icon": icon,
         "searchBarIcon": search_bar_icon,
         "payload": payload if isinstance(payload, dict) else {},
+        "badges": badges,
     }
+    if badges:
+        result["badge"] = badges[0]
+    # pass through declarative preview if present
+    preview = item.get("preview")
+    if isinstance(preview, dict):
+        result["preview"] = preview
+    return result

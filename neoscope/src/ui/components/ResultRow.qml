@@ -76,11 +76,41 @@ Rectangle {
             }
         }
 
+        Rectangle {
+            id: badgeChip
+            visible: !!(row.entry && (row.entry.badge || (row.entry.badges && row.entry.badges.length > 0)))
+            property string badgeText: {
+                if (!row.entry) return ""
+                if (row.entry.badge) return String(row.entry.badge)
+                if (row.entry.badges && row.entry.badges.length > 0) return String(row.entry.badges[0])
+                return ""
+            }
+            property bool secondary: badgeText.toLowerCase() === "builtin"
+            radius: height / 2
+            color: secondary ? Theme.withAlpha(Theme.mutedColor, 0.12) : Theme.withAlpha(Theme.accentColor, 0.14)
+            border.width: 1
+            border.color: secondary ? Theme.withAlpha(Theme.mutedColor, 0.22) : Theme.withAlpha(Theme.accentColor, 0.28)
+            implicitWidth: badgeLabel.implicitWidth + Math.round(24 * Theme.uiScale)
+            implicitHeight: Math.round(36 * Theme.uiScale)
+
+            Text {
+                id: badgeLabel
+                anchors.centerIn: parent
+                text: badgeChip.badgeText
+                color: badgeChip.secondary ? Theme.mutedColor : Theme.accentColor
+                font.pixelSize: Math.round(16 * Theme.uiScale)
+                font.weight: Font.Medium
+                font.capitalization: Font.Capitalize
+            }
+        }
+
         Text {
-            visible: row.isSelected
+            opacity: row.isSelected ? 1 : 0
             text: "↵"
             color: Theme.accentColor
             font.pixelSize: Math.round(28 * Theme.uiScale)
+            Layout.preferredWidth: Math.round(28 * Theme.uiScale)
+            horizontalAlignment: Text.AlignHCenter
         }
     }
 

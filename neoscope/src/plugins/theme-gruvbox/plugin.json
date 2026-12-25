@@ -1,0 +1,10 @@
+{
+  "id": "theme-gruvbox",
+  "name": "Gruvbox Theme",
+  "version": "1.0.0",
+  "api": 1,
+  "enabled": true,
+  "description": "Registers the gruvbox colorscheme via the neoscope theme API.",
+  "icon": "preferences-desktop-color",
+  "showWhen": "always"
+}

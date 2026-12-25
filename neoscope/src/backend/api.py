@@ -33,6 +33,12 @@ class PluginAPI:
         self.manifest = manifest
         self.plugin_dir = plugin_dir
         self.logger = logging.getLogger(f"neoscope.plugin.{plugin_id}")
+        # Contributions collected during setup().
+        self.search_providers: list[dict] = []
+        self.commands: list[dict] = []
+        self.keybindings: list[dict] = []
+        self.actions: list[dict] = []
+        self.layout_hints: dict = {}
 
     # ---- themes ----
     def register_theme(self, name: str, palette: dict, *, builtin: bool = False) -> None:
@@ -78,3 +84,83 @@ class PluginAPI:
         cfg["followSystem"] = True
         save_config(cfg)
         send_ipc({"cmd": "reload_config"})
+
+    # ---- search providers ----
+    def register_search_provider(self, provider) -> None:
+        """Register a search provider contributed by this plugin.
+
+        Provider may be a dict with keys:
+          - search(query, ctx) -> list[dict]   (required)
+          - activate(payload, ctx, secondary)  (required)
+          - handle_action(action, payload, ctx) -> bool  (optional)
+          - id / name (optional, defaults to plugin id)
+          - showWhen ("always" | "no_results", defaults to manifest)
+
+        Legacy plugins that only define module-level search/activate are
+        auto-adapted by the loader; explicit registration is optional.
+        """
+        if provider is None:
+            return
+        # Allow passing a module/object with search/activate attributes.
+        if not isinstance(provider, dict):
+            provider = {
+                "id": getattr(provider, "id", self.plugin_id),
+                "search": getattr(provider, "search", None),
+                "activate": getattr(provider, "activate", None),
+                "handle_action": getattr(provider, "handle_action", None),
+                "preview": getattr(provider, "preview", None),
+                "showWhen": getattr(provider, "showWhen", None),
+            }
+        entry = dict(provider)
+        entry.setdefault("id", self.plugin_id)
+        entry.setdefault("showWhen", self.manifest.get("showWhen", "always"))
+        if not callable(entry.get("search")) or not callable(entry.get("activate")):
+            self.logger.warning("register_search_provider: provider missing search/activate")
+            return
+        self.search_providers.append(entry)
+
+    # ---- commands / keybindings / actions ----
+    def register_command(self, name: str, handler, *, description: str = "") -> None:
+        """Register a named command (callable via IPC/CLI in future)."""
+        if not isinstance(name, str) or not name.strip() or not callable(handler):
+            self.logger.warning("register_command: invalid command")
+            return
+        self.commands.append({
+            "id": name.strip(),
+            "plugin": self.plugin_id,
+            "handler": handler,
+            "description": str(description or ""),
+        })
+
+    def register_keybinding(self, scope: str, combo: str, action: str) -> None:
+        """Register a keybinding contribution (scope e.g. 'results')."""
+        if not all(isinstance(v, str) and v.strip() for v in (scope, combo, action)):
+            self.logger.warning("register_keybinding: invalid binding")
+            return
+        self.keybindings.append({
+            "plugin": self.plugin_id,
+            "scope": scope.strip(),
+            "combo": combo.strip(),
+            "action": action.strip(),
+        })
+
+    def register_action(self, action_id: str, handler, *, title: str = "", description: str = "") -> None:
+        """Register an action handler (addressable by id)."""
+        if not isinstance(action_id, str) or not action_id.strip() or not callable(handler):
+            self.logger.warning("register_action: invalid action")
+            return
+        self.actions.append({
+            "id": action_id.strip(),
+            "plugin": self.plugin_id,
+            "handler": handler,
+            "title": str(title or action_id),
+            "description": str(description or ""),
+        })
+
+    def register_layout_hints(self, hints: dict) -> None:
+        """Register layout/UI hints (merged at resolve time; user config wins)."""
+        if not isinstance(hints, dict):
+            return
+        for k, v in hints.items():
+            if isinstance(k, str) and k:
+                self.layout_hints[k] = v

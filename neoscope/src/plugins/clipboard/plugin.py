@@ -197,6 +197,34 @@ def handle_action(action: str, payload: dict, ctx: dict) -> bool:
     return True
 
 
+def preview(payload: dict, ctx: dict) -> dict:
+    """Declarative preview for the selected clipboard entry."""
+    entry_id = payload.get("id")
+    body = str(payload.get("preview", ""))
+    if isinstance(entry_id, int) and not isinstance(entry_id, bool):
+        binary = _cliphist()
+        if binary:
+            try:
+                decoded = subprocess.run(
+                    [binary, "decode", str(entry_id)],
+                    capture_output=True,
+                    timeout=2,
+                    check=False,
+                )
+                if decoded.returncode == 0 and decoded.stdout:
+                    text = decoded.stdout.decode("utf-8", errors="replace")
+                    if len(text) > 2000:
+                        text = text[:2000] + "\n…"
+                    body = text
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+    kv = []
+    if isinstance(entry_id, int) and not isinstance(entry_id, bool):
+        kv.append({"k": "ID", "v": str(entry_id)})
+    kv.append({"k": "Chars", "v": str(len(body))})
+    return {"title": "Clipboard entry", "body": body, "kv": kv}
+
+
 def clear_cache() -> int:
     """Wipe cliphist history; return DB bytes freed."""
     global _LIST_CACHE, _LIST_AT

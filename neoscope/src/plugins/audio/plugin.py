@@ -200,7 +200,8 @@ def search(query: str, ctx: dict) -> list[dict]:
         haystack = f"{sink['title']} {sink['name']}".lower()
         if terms and not all(term in haystack for term in terms):
             continue
-        marker = "● default · " if str(sink["name"]) == default or str(sink["id"]) == default else ""
+        is_default = str(sink["name"]) == default or str(sink["id"]) == default
+        marker = "● default · " if is_default else ""
         flags = " · ".join(
             part
             for part in (
@@ -210,11 +211,13 @@ def search(query: str, ctx: dict) -> list[dict]:
             )
             if part
         )
+        badge = "default" if is_default else ("muted" if sink["mute"] else None)
         results.append(
             {
                 "title": sink["title"],
                 "subtitle": f"{marker}{flags} · Enter: switch · Alt+Enter: switch only · Ctrl+D: mute",
                 "icon": "audio.svg",
+                "badge": badge,
                 "payload": {
                     "id": sink["id"],
                     "name": sink["name"],

@@ -67,11 +67,12 @@ def search(query: str, ctx: dict) -> list[dict]:
 
     label = "Follow system colors (kdeglobals)"
     if not terms or all(t in label.lower() for t in terms) or "system" in terms or "follow" in terms:
-        subtitle = "Use KDE system colors" + (" · active" if follow else "")
+        subtitle = "Use KDE system colors"
         results.append({
             "title": label,
             "subtitle": subtitle,
             "icon": "preferences-desktop-color",
+            "badge": "active" if follow else None,
             "payload": {"action": "follow-system"},
         })
 
@@ -82,20 +83,16 @@ def search(query: str, ctx: dict) -> list[dict]:
             continue
         is_active = (hay == active and not follow)
         is_builtin = bool(entry.get("builtin"))
-        tags = []
-        if is_builtin:
-            tags.append("builtin")
-        if is_active:
-            tags.append("active")
-        suffix = f" ({', '.join(tags)})" if tags else ""
+        badge = "active" if is_active else ("builtin" if is_builtin else None)
         source = entry.get("source", "")
         subtitle = "Enter: apply colorscheme"
         if source and source.startswith("plugin:") and source != "plugin:theme":
             subtitle += f" · {source}"
         results.append({
-            "title": name + suffix,
+            "title": name,
             "subtitle": subtitle,
             "icon": "preferences-desktop-color",
+            "badge": badge,
             "payload": {"action": "set-colorscheme", "name": name},
         })
         if len(results) >= limit:
