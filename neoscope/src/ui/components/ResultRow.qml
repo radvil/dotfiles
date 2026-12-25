@@ -11,6 +11,13 @@ Rectangle {
     property int rowHeight: 0
     property int rowRadius: 0
 
+    // Generic row decoration from result.ui.row (task B2, validated in A1):
+    // badgeTone overrides the badge-text-derived tone; accent paints a left bar.
+    readonly property string declaredBadgeTone: (entry && entry.ui && entry.ui.row && entry.ui.row.badgeTone)
+        ? String(entry.ui.row.badgeTone).toLowerCase() : ""
+    readonly property string rowAccent: (entry && entry.ui && entry.ui.row && entry.ui.row.accent)
+        ? String(entry.ui.row.accent) : ""
+
     signal activated(var entry)
     signal hovered()
 
@@ -20,6 +27,18 @@ Rectangle {
     color: isSelected
         ? Theme.itemActiveBg
         : (rowMouse.containsMouse ? Theme.itemHoverBg : Theme.panelBg)
+
+    // Left accent bar (ui.row.accent), sitting in the layout's left margin
+    // so it never displaces or overlaps row content.
+    Rectangle {
+        visible: row.rowAccent !== ""
+        x: Math.round(4 * Theme.uiScale)
+        anchors.verticalCenter: parent.verticalCenter
+        width: Math.round(4 * Theme.uiScale)
+        height: Math.max(0, row.rowHeight - Math.round(20 * Theme.uiScale))
+        radius: width / 2
+        color: row.rowAccent
+    }
 
     RowLayout {
         anchors.fill: parent
@@ -86,6 +105,10 @@ Rectangle {
                 return ""
             }
             property string tone: {
+                // Declared ui.row.badgeTone wins; unknown tones fall through
+                // toneColor to the accent color. Undeclared keeps the
+                // built-in badge-text mapping (builtin->muted, neovim->neovim).
+                if (row.declaredBadgeTone !== "") return row.declaredBadgeTone
                 const t = badgeText.toLowerCase()
                 if (t === "builtin") return "muted"
                 if (t === "neovim") return "neovim"
