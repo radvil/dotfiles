@@ -87,6 +87,14 @@ Window {
     readonly property string searchBarIcon: selectedResult && selectedResult.searchBarIcon
         ? selectedResult.searchBarIcon : ""
 
+    // Preview/details slot data for the selected result (recomputed only
+    // when the selection changes); empty shapes keep the panel hidden.
+    readonly property var selectedPreview: selectedResult
+        ? backend.previewForResult(selectedResult)
+        : ({ visible: false, title: "", body: "", lines: [], kv: [], image: "", format: "" })
+    readonly property var selectedActions: selectedResult
+        ? backend.actionsForResult(selectedResult) : []
+
     // Push palette/scale into the shared Theme singleton (components
     // read it from there instead of receiving them as properties).
     onPalChanged: Theme.pal = pal
@@ -181,6 +189,22 @@ Window {
             root.selectedIndex = Math.min(idx, nextResults.length - 1)
             root.dropdownShown = true
             resultsPanel.snapOpen()
+        }
+    }
+
+    // Preview-panel action chip clicked: activate/launch go through
+    // launchResult; plugin actions go through activateAction (overlay
+    // stays open, selection preserved) exactly like their keybinding.
+    function activatePreviewAction(action) {
+        if (!root.selectedResult || !action || !action.id)
+            return
+        const actionId = String(action.id)
+        if (actionId === "activate" || actionId === "launch") {
+            backend.launchResult(root.selectedResult, false)
+        } else if (actionId === "activate-secondary") {
+            backend.launchResult(root.selectedResult, true)
+        } else if (backend.activateAction(root.selectedResult, actionId)) {
+            root.refreshResultsPreservingSelection()
         }
     }
 
@@ -335,6 +359,21 @@ Window {
 
             onEntryActivated: (entry) => backend.launchResult(entry, false)
             onEntryHovered: (index) => root.selectedIndex = index
+        }
+
+        // Preview/details panel for the selected result: below the results
+        // list, or above it when the list flips up (listAbove). Height is 0
+        // whenever the panel hides itself, so no layout shift when absent.
+        PreviewPanel {
+            id: previewPanel
+            y: root.listAbove
+                ? resultsPanel.y - previewPanel.height - root.listGap
+                : resultsPanel.y + resultsPanel.height + root.listGap
+            rowRadius: root.searchRadius
+            preview: root.selectedPreview
+            actions: root.selectedActions
+
+            onActionActivated: (action) => root.activatePreviewAction(action)
         }
 
     }

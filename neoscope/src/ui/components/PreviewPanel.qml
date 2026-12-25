@@ -11,6 +11,8 @@ Rectangle {
 
     property int rowRadius: 0
 
+    signal actionActivated(var action)
+
     readonly property bool hasPreview: !!(preview && preview.visible)
     readonly property var extraActions: (actions || []).filter(function(a) {
         return a && a.id !== "activate" && a.id !== "activate-secondary" && a.id !== "launch"
@@ -113,7 +115,7 @@ Rectangle {
                 delegate: Rectangle {
                     required property var modelData
                     radius: Math.round(8 * Theme.uiScale)
-                    color: Theme.surface
+                    color: actionChipMouse.containsMouse ? Theme.itemHoverBg : Theme.surface
                     border.width: 1
                     border.color: Theme.border
                     implicitWidth: actionLabel.implicitWidth + Math.round(14 * Theme.uiScale)
@@ -124,6 +126,13 @@ Rectangle {
                         text: String((modelData.combo || "")) + (modelData.label ? "  " + modelData.label : "")
                         color: Theme.muted
                         font.pixelSize: Math.round(12 * Theme.uiScale)
+                    }
+                    MouseArea {
+                        id: actionChipMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: panel.actionActivated(modelData)
                     }
                 }
             }
