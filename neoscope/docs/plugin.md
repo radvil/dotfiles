@@ -526,11 +526,11 @@ one is the reference example to copy.
 | Google Search | fallback (no results) | §9 |
 | Calculator | arithmetic / `=` / `calc` | [§9b](#9b-calculator) |
 | Converter | `<n> <unit>`, currency codes | [§9c](#9c-converter) |
-| YouTube | `yt ` / `youtube ` | [§9d](#9d-youtube-search) |
+| YouTube | `/yt` / `/youtube` | [§9d](#9d-youtube-search) |
 | Color | `#hex`, `rgb()`, `hsl()`, names | [§9e](#9e-color-converter) |
 | Emoji | `emoji <words>`, `:code` | [§9f](#9f-emoji-picker) |
 | Clipboard | `clip` / `cp` (cliphist) | [§9g](#9g-clipboard-history-cliphist) |
-| Window | `win` / `w/` (KWin) | [§9h](#9h-window-switcher-kwin) |
+| Window | `/w` / `/win` (KWin) | [§9h](#9h-window-switcher-kwin) |
 | Audio Sink | `/sink` / `/audio` (pactl/wpctl) | [§9i](#9i-audio-sink) |
 | Tmux | `/tmux` / `/mx` | [§9j](#9j-tmux-sessions) |
 | Command Line | `/cmd` | [§9k](#9k-command-line) |
@@ -677,10 +677,10 @@ Google but with an explicit intent signal:
 
 | Query | Result |
 |---|---|
-| `yt lofi beats`, `youtube lofi beats`, `YT: lofi` | “Search YouTube for "lofi beats"” |
+| `/yt lofi beats`, `/youtube lofi beats`, `/yt: lofi` | “Search YouTube for "lofi beats"” |
 | `lofi beats` (no prefix) | nothing — never clutters, never competes with the Google fallback |
 
-- Prefix (`yt `, `youtube `, optional `:`) is stripped; the rest is
+- Prefix (`/yt`, `/youtube`, optional `:`) is stripped; legacy `yt`/`youtube` still accepted. The rest is
   `quote_plus`-encoded into `options.url`
   (`https://www.youtube.com/results?search_query={query}`).
 - Enter opens the results page in the default browser; Alt+Enter
@@ -768,9 +768,9 @@ by talking to KWin's `WindowsRunner` (`org.kde.krunner1` on
 
 | Query | Result |
 |---|---|
-| `win`, `w/` | all open windows (KWin's empty-query listing) |
-| `win firefox`, `w/firefox`, `win security` | title/app-substring filtered by KWin |
-| `window:` / `win:` prefixes | same, colon form |
+| `/w`, `/win`, `/window` | all open windows (KWin's empty-query listing) |
+| `/w firefox`, `/win security` | title/app-substring filtered by KWin |
+| `win`/`w/` (legacy) | also accepted for compatibility |
 
 - `Match(query)` returns `a(sssida{sv})`; the plugin parses
   `busctl --user --json=short` output and keeps `(matchId, text)`,
@@ -860,10 +860,10 @@ no arbitrary shell: the query only filters the registered-command list.
   manifest `keybindings` to `handle_action`, which keeps the overlay
   open and refreshes the list to a single `Confirm: …?` row (one-time
   nonce; while armed `/cmd` is confirm-only). Pressing Enter again
-  executes only when the nonce matches a live arm. The 10s arm survives
-  the overlay being hidden/reopened (blur or toggle) within the window;
-  mouse-click activation (`activate()`) arms and closes as usual, and
-  reopening `/cmd` within the window shows the same confirm row.
+  executes only when the nonce matches a live arm, then hides the overlay.
+  The 10s arm survives the overlay being hidden/reopened (blur or toggle)
+  within the window; mouse-click activation (`activate()`) arms and closes
+  as usual, and reopening `/cmd` within the window shows the same confirm row.
   Arming expires automatically. For commands owned by other plugins the arm also
   registers a daemon-side token (`arm_command` IPC), and the daemon's
   `command` handler refuses dangerous execution without a valid,
@@ -872,7 +872,8 @@ no arbitrary shell: the query only filters the registered-command list.
 - **Clear Cache:** clears every plugin's `clear_cache()` hook (same as
   `neoscope clear-cache`) **and rebuilds the app index** in the daemon
   (`load_desktop_apps()`), so newly installed apps appear and removed
-  apps are pruned without a daemon restart. The daemon response
+  apps are pruned without a daemon restart. Runs immediately (no confirm),
+  hides the overlay, and sends a `notify-send` summary. The daemon response
   includes the rebuilt app count.
 - Dormant actions: missing `systemctl`/`loginctl` logs a warning and
   no-ops that command; listing still works.
@@ -898,7 +899,7 @@ no arbitrary shell: the query only filters the registered-command list.
 | “Skipping plugin …” in journal | Manifest id ≠ directory name, `api` mismatch, import error, or missing `search`/`activate`. |
 | Icon missing (generic shown) | Relative asset not inside the plugin dir, or unreadable SVG/PNG. Theme names must exist in the icon theme. |
 | Alt+Enter opens normal window | Default browser detection found an unknown browser for private flags (see §9 log warning), or `$BROWSER` points at a wrapper script whose name hides the real browser. |
-| Prefix query shows nothing | Check that plugin's trigger table in §9: prefixes are exact (`win`, `w/`, `clip`, `cp`, `yt`, `emoji`, `:`), and some need a space (`yt lofi`) or a closing form (`:fire`). |
+| Prefix query shows nothing | Check that plugin's trigger table in §9: prefixes are exact (`/w`, `clip`, `cp`, `/yt`, `emoji`, `:`), and some need a space (`/yt lofi`) or a closing form (`:fire`). Legacy `win`/`w/`/`yt` are also accepted. |
 | `Ctrl+D` does nothing | A clipboard result must be selected (bindings are scoped per plugin, §7b) and `cliphist` must be installed. |
 | Window plugin empty | KDE Plasma only: KWin must be on the session bus and `busctl` present (§9h). |
 | Currency conversion missing | No rates cached yet (first fetch is background), offline, or `currency` disabled (§9c). Units still work. |

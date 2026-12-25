@@ -1,7 +1,7 @@
 """YouTube Search plugin for neoscope.
 
 Prefix-triggered (like Calculator's explicit mode): the query must
-start with ``yt `` or ``youtube `` — plain queries never trigger it,
+start with ``/yt`` or ``/youtube`` — plain queries never trigger it,
 so it never clutters results or competes with the Google fallback.
 
 Activation:
@@ -23,7 +23,8 @@ from urllib.parse import quote_plus
 logger = logging.getLogger("neoscope.plugin.youtube")
 
 DEFAULT_URL = "https://www.youtube.com/results?search_query={query}"
-_PREFIXES = ("yt ", "youtube ", "yt:", "youtube:")
+_PREFIXES = ("/yt ", "/youtube ", "/yt:", "/youtube:")
+_LEGACY_PREFIXES = ("yt ", "youtube ", "yt:", "youtube:")
 
 # Executable basename fragments -> private-mode flag.
 _PRIVATE_FLAGS = (
@@ -33,10 +34,11 @@ _PRIVATE_FLAGS = (
 
 
 def _strip_prefix(query: str) -> str | None:
-    lowered = query.strip().lower()
-    for prefix in _PREFIXES:
+    q = query.strip()
+    lowered = q.lower()
+    for prefix in _PREFIXES + _LEGACY_PREFIXES:
         if lowered.startswith(prefix):
-            return query.strip()[len(prefix):].strip()
+            return q[len(prefix):].strip()
     return None
 
 
