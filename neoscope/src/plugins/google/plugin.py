@@ -22,6 +22,11 @@ logger = logging.getLogger("neoscope.plugin.google")
 
 DEFAULT_URL = "https://www.google.com/search?q={query}"
 
+
+def setup(api):
+    # Rainbow border provided by plugin QML slot (no core hardcode).
+    api.register_ui_slot("searchbar", "searchbar.qml")
+
 # Executable basename fragments -> private-mode flag.
 _PRIVATE_FLAGS = (
     (("firefox", "librewolf", "zen", "waterfox"), "-private"),
@@ -38,7 +43,6 @@ def search(query: str, ctx: dict) -> list[dict]:
             "subtitle": "google.com · Enter: open · Alt+Enter: private window",
             "icon": "google.svg",
             "payload": {"query": query},
-            "ui": {"searchBar": {"border": "rainbow"}},
         }
     ]
 

@@ -11,7 +11,8 @@ Item {
 
     // Generic searchbar decoration from result.ui.searchBar (task B1):
     // decorationBorder "" = default theme frame, "none" = no frame,
-    // "rainbow" = animated preset, "solid" = decorationColor frame.
+    // "solid" = decorationColor frame. (Rainbow is provided by plugin
+    // QML searchbar slot, not a core preset.)
     // decorationWidth 0 = unset
     // (theme default frame thickness, 3 units at uiScale 1).
     property string decorationBorder: ""
@@ -21,7 +22,6 @@ Item {
     // declarative frame so the slot provides the decoration (task C3).
     property bool decorationSuppressed: false
 
-    readonly property bool rainbowActive: decorationBorder === "rainbow"
     readonly property bool solidActive: decorationBorder === "solid"
     readonly property int frameMargin: Math.round((decorationWidth > 0 ? decorationWidth : 3) * Theme.uiScale)
     property real radius: Math.round(height / 2)
@@ -41,83 +41,22 @@ Item {
     width: parent ? parent.width : 0
     height: Math.round(90 * Theme.uiScale)
 
-    // Opaque panel background. Hidden during the rainbow preset so the
-    // animated gradient frame shows through; fades with the same timing as
-    // the frame layers to keep the crossfade smooth.
+    // Opaque panel background.
     Rectangle {
         id: panelBackground
         anchors.fill: parent
         radius: root.radius
         color: root.decorationBorder === "none" ? Theme.fieldBg : Theme.panelBg
-        opacity: root.rainbowActive ? 0 : 1
-        visible: opacity > 0
-        Behavior on opacity { NumberAnimation { duration: 450; easing.type: Easing.OutCubic } }
     }
 
-    // Moving Google-color gradient border (the "rainbow" decoration preset).
-    Item {
-        id: rainbowFrame
-        anchors.fill: parent
-        visible: opacity > 0
-        opacity: (root.rainbowActive && !root.decorationSuppressed) ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 450; easing.type: Easing.OutCubic } }
-
-        property real offset: 0
-        NumberAnimation on offset {
-            running: root.rainbowActive
-            from: 0
-            to: 1
-            duration: 8000
-            loops: Animation.Infinite
-        }
-
-        Canvas {
-            id: rainbowCanvas
-            anchors.fill: parent
-            onPaint: {
-                var ctx = getContext("2d")
-                ctx.clearRect(0, 0, width, height)
-                var r = height / 2
-                // rounded clip
-                ctx.beginPath()
-                ctx.moveTo(r, 0)
-                ctx.lineTo(width - r, 0)
-                ctx.arcTo(width, 0, width, r, r)
-                ctx.arcTo(width, height, width - r, height, r)
-                ctx.lineTo(r, height)
-                ctx.arcTo(0, height, 0, height - r, r)
-                ctx.arcTo(0, 0, r, 0, r)
-                ctx.closePath()
-                ctx.clip()
-
-                // Animate by exactly one cycle width so start/end frames match.
-                var cycle = width
-                var total = cycle * 2
-                var x0 = -cycle * rainbowFrame.offset
-                var grad = ctx.createLinearGradient(x0, 0, x0 + total, 0)
-                var colors = ["#4285F4", "#EA4335", "#FBBC05", "#34A853", "#4285F4", "#EA4335", "#FBBC05", "#34A853", "#4285F4"]
-                for (var i = 0; i < colors.length; i++) {
-                    grad.addColorStop(i / (colors.length - 1), colors[i])
-                }
-                ctx.fillStyle = grad
-                ctx.fillRect(0, 0, width, height)
-            }
-            Connections {
-                target: rainbowFrame
-                function onOffsetChanged() { rainbowCanvas.requestPaint() }
-            }
-            Component.onCompleted: requestPaint()
-        }
-    }
-
-    // Normal border frame (same inset as rainbow to avoid layout shift).
+    // Border frame (same inset to avoid layout shift).
     Rectangle {
         id: normalBorder
         anchors.fill: parent
         radius: root.radius
         color: root.solidActive && root.decorationColor !== "" ? root.decorationColor
             : (queryInput.activeFocus ? Theme.accentColor : Theme.borderColor)
-        opacity: (root.rainbowActive || root.decorationBorder === "none" || root.decorationSuppressed) ? 0 : 1
+        opacity: (root.decorationBorder === "none" || root.decorationSuppressed) ? 0 : 1
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: 450; easing.type: Easing.OutCubic } }
         Behavior on color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
