@@ -10,9 +10,9 @@ import math
 import os
 import re
 
-from .paths import PLUGINS_DIR, USER_PLUGINS_DIR
 from . import themes as _themes
 from .api import PluginAPI
+from .paths import PLUGINS_DIR, USER_PLUGINS_DIR
 
 logger = logging.getLogger("neoscope")
 
