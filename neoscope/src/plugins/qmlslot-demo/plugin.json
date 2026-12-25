@@ -1,0 +1,11 @@
+{
+  "id": "qmlslot-demo",
+  "name": "QML Slot Demo",
+  "version": "1.0.0",
+  "api": 3,
+  "enabled": false,
+  "description": "Example plugin for QML UI slots (detail + searchbar). Type /slotdemo to see it. Safe, display-only.",
+  "icon": "application-x-executable",
+  "searchBarIcon": "",
+  "showWhen": "always"
+}

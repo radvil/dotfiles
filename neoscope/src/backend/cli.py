@@ -205,7 +205,8 @@ def main() -> None:
             cmds = len(getattr(api, "commands", []) or [])
             actions = len(getattr(api, "actions", []) or [])
             kbs = len(getattr(api, "keybindings", []) or [])
-            ui_slots = len(getattr(api, "ui_slots", []) or [])
+            ui_slot_entries = getattr(api, "ui_slots", []) or []
+            ui_slot_names = [str(s.get("slot")) for s in ui_slot_entries if isinstance(s, dict) and s.get("slot")]
             parts = [f"{pid} - {name}"]
             if ver:
                 parts[0] += f" v{ver}"
@@ -213,7 +214,7 @@ def main() -> None:
             if cmds: meta.append(f"commands={cmds}")
             if actions: meta.append(f"actions={actions}")
             if kbs: meta.append(f"keybindings={kbs}")
-            if ui_slots: meta.append(f"ui_slots={ui_slots}")
+            if ui_slot_names: meta.append(f"ui_slots={','.join(ui_slot_names)}")
             print(parts[0])
             print("  " + ", ".join(meta))
             for provider in providers:

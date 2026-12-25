@@ -305,9 +305,34 @@ selected result, below/above the results list) and `searchbar`
 result; while loaded it takes visual precedence over the declarative
 `ui.searchBar` decoration, which remains the fallback on error/absent).
 
+**Minimal end-to-end example** (see `src/plugins/qmlslot-demo/`, disabled by
+default; enable it then type `/slotdemo`):
+
+`plugin.json` (api 3): `{"id":"qmlslot-demo","api":3,"enabled":false,...}`
+
 ```python
+# plugin.py
 def setup(api):
-    api.register_ui_slot("detail", "detail.qml")  # api >= 3 required
+    api.register_ui_slot("detail", "detail.qml")
+    api.register_ui_slot("searchbar", "searchbar.qml")
+
+def search(query, ctx):
+    if not (query or "").lower().startswith("/slotdemo"):
+        return []
+    text = (query or "")[len("/slotdemo"):].strip() or "hello from qml slot"
+    return [{"title": "QML slot demo", "subtitle": text, "payload": {"text": text}}]
+```
+
+```qml
+// detail.qml (searchbar.qml is the same shape; root Item/Rectangle, anchors.fill for searchbar)
+import QtQuick
+Rectangle {
+    property var result: ({})    // read-only context injected by core
+    property var payload: ({})
+    property var themePal: ({})
+    property real uiScale: 1
+    // render using payload/themePal/uiScale; keep display-only (no backend access)
+}
 ```
 
 - The component file must live inside the plugin directory; unknown
@@ -317,11 +342,13 @@ def setup(api):
   (normalized result), `payload`, `themePal` (palette map), `uiScale`.
   The `backend` object is **not** exposed. Display-only in v1: actions
   stay on Enter/Alt+Enter/keybindings.
-- Any load/bind error hides the slot (fallback: no panel) and logs a
-  warning; the daemon and other results are unaffected.
-  `reload_config` re-resolves and rebinds, so QML edits apply without a
-  daemon restart.
-- `neoscope plugins` reports `ui_slots=<n>` per plugin.
+- Any load/bind error hides the slot (fallback: no panel / declarative
+  decoration) and logs a warning with plugin+slot; the daemon and other
+  results are unaffected. `reload_config` re-resolves and rebinds, so QML
+  edits apply without a daemon restart.
+- Diagnostics: `neoscope plugins` reports registered slot names per plugin
+  (`ui_slots=detail,searchbar`); missing/broken slot files log
+  `Plugin <id> <slot> slot ... (ignored)`.
 
 `on_activate` (theme hook) is called after a theme is applied via `api.apply_theme()` (and CLI set-colorscheme). Hooks should be fast and detached; exceptions are logged.
 
