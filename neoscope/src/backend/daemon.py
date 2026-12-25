@@ -315,11 +315,22 @@ def _load_daemon_classes():
             hint = self.rt.layout_hints.get("searchPosition")
             return str(hint) if isinstance(hint, str) else "center"
 
+        @pyqtSlot(result="int")
+        def maxVisibleRows(self):
+            # user config wins over plugin layout hints
+            cfg = self.config.get("maxVisibleRows")
+            if isinstance(cfg, int) and not isinstance(cfg, bool):
+                return max(1, min(20, cfg))
+            hint = self.rt.layout_hints.get("maxVisibleRows")
+            if isinstance(hint, int) and not isinstance(hint, bool):
+                return max(1, min(20, hint))
+            return 6
+
         @pyqtSlot(result="QVariantMap")
         def layoutHints(self):
             merged = dict(self.rt.layout_hints)
             # explicit config keys override hints
-            for key in ("searchPosition", "maxResults"):
+            for key in ("searchPosition", "maxResults", "maxVisibleRows"):
                 if key in self.config:
                     merged[key] = self.config[key]
             return merged

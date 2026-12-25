@@ -52,6 +52,12 @@ def load_config() -> dict:
         cfg["plugins"] = {}
     if cfg.get("searchPosition") not in ("top", "center", "bottom"):
         cfg["searchPosition"] = "center"
+    if "maxVisibleRows" in cfg:
+        try:
+            cfg["maxVisibleRows"] = max(1, min(20, int(cfg["maxVisibleRows"])))
+        except (TypeError, ValueError):
+            logger.warning("Invalid maxVisibleRows in config, ignoring")
+            cfg.pop("maxVisibleRows", None)
     return cfg
 
 

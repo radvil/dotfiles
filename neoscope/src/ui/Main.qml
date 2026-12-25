@@ -34,7 +34,7 @@ Window {
     readonly property int rowHeight: Math.round(80 * uiScale)
     readonly property int rowSpacing: Math.round(8 * uiScale)
     readonly property int listPad: Math.round(16 * uiScale)
-    readonly property int maxVisibleRows: 6
+    property int maxVisibleRows: backend.maxVisibleRows()
 
     readonly property int maxListHeight: maxVisibleRows * rowHeight + (maxVisibleRows - 1) * rowSpacing + listPad
     readonly property int visibleRowCount: Math.min(results.length, maxVisibleRows)
@@ -106,6 +106,7 @@ Window {
     function refreshTheme() {
         root.pal = backend.currentPalette()
         root.searchPosition = backend.searchPosition()
+        root.maxVisibleRows = backend.maxVisibleRows()
     }
 
     function resetToEmpty() {

@@ -282,6 +282,19 @@ def setup(api):
 - Search providers: `register_search_provider(provider)`
 - Contributions: `register_command(...)`, `register_keybinding(...)`, `register_action(...)`, `register_layout_hints({...})`
 
+#### Layout hints (`register_layout_hints`)
+
+Plugins may suggest layout values; the daemon validates them and merges them
+at resolve time. **User config wins over hints**, and hints win over built-in
+defaults. Unknown keys or invalid values are ignored (warning logged).
+
+Supported keys:
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `searchPosition` | `"top"` \| `"center"` \| `"bottom"` | Search bar anchor position |
+| `maxVisibleRows` | integer `1..20` | Maximum visible result rows before scrolling |
+
 `on_activate` (theme hook) is called after a theme is applied via `api.apply_theme()` (and CLI set-colorscheme). Hooks should be fast and detached; exceptions are logged.
 
 #### Declarative `THEMES` (optional)

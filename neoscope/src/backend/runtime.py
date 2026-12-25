@@ -15,12 +15,15 @@ schemes are collected, so plugin-contributed themes are visible.
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass, field
 from typing import Any
 
 from .apps import load_desktop_apps
 from .config import load_colorschemes, load_config
 from .plugins import load_plugins
+
+logger = logging.getLogger("neoscope")
 
 
 @dataclass
@@ -53,6 +56,24 @@ def _merge_plugin_defaults(cfg: dict, plugins: dict[str, dict]) -> None:
             continue
         for key, value in defaults.items():
             section.setdefault(key, value)
+
+
+_LAYOUT_HINT_KEYS = ("searchPosition", "maxVisibleRows")
+
+
+def _normalize_layout_hint(key: str, value: Any) -> Any:
+    """Return validated hint value, or None if unsupported/invalid."""
+    if key == "searchPosition":
+        if isinstance(value, str) and value in ("top", "center", "bottom"):
+            return value
+        return None
+    if key == "maxVisibleRows":
+        if isinstance(value, bool) or not isinstance(value, int):
+            return None
+        if 1 <= value <= 20:
+            return value
+        return None
+    return None
 
 
 def _collect_contributions(plugins: dict[str, dict]) -> tuple[dict[str, dict], list[dict], dict[str, dict], dict[str, Any]]:
@@ -92,8 +113,18 @@ def _collect_contributions(plugins: dict[str, dict]) -> tuple[dict[str, dict], l
         hints = getattr(api, "layout_hints", None)
         if isinstance(hints, dict):
             for k, v in hints.items():
+                if not isinstance(k, str):
+                    logger.warning("Plugin %s: invalid layout hint key %r (ignored)", plugin_id, k)
+                    continue
+                if k not in _LAYOUT_HINT_KEYS:
+                    logger.warning("Plugin %s: unknown layout hint %r (ignored)", plugin_id, k)
+                    continue
+                normalized = _normalize_layout_hint(k, v)
+                if normalized is None:
+                    logger.warning("Plugin %s: invalid layout hint %s=%r (ignored)", plugin_id, k, v)
+                    continue
                 # first plugin wins for now (deterministic by load order)
-                layout_hints.setdefault(k, v)
+                layout_hints.setdefault(k, normalized)
     return commands, keybindings, actions, layout_hints
 
 
