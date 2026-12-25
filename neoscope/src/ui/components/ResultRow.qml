@@ -10,6 +10,7 @@ Rectangle {
     property bool isSelected: false
     property int rowHeight: 0
     property int rowRadius: 0
+    property int slotGeneration: 0
 
     // Generic row decoration from result.ui.row (task B2, validated in A1):
     // badgeTone overrides the badge-text-derived tone; accent paints a left bar.
@@ -130,6 +131,39 @@ Rectangle {
                 font.pixelSize: Math.round(16 * Theme.uiScale)
                 font.weight: Font.Medium
                 font.capitalization: Font.Capitalize
+            }
+        }
+
+        // Plugin QML row slot (task C3b): optional per-row component.
+        // Bounded to visible delegates; only active for plugins that
+        // registered a "row" slot. On error falls back to no slot.
+        Loader {
+            id: rowSlotLoader
+            readonly property var rowSlot: (row.entry && row.entry.kind === "plugin" && typeof backend !== "undefined")
+                ? backend.uiSlotForResult(row.entry, "row") : ({})
+            active: !!(rowSlot && rowSlot.source)
+            source: active ? rowSlot.source + "?reload=" + row.slotGeneration : ""
+            asynchronous: true
+            visible: status === Loader.Ready && item !== null
+            Layout.preferredWidth: visible ? Math.round(120 * Theme.uiScale) : 0
+            Layout.preferredHeight: visible ? Math.round(44 * Theme.uiScale) : 0
+
+            onLoaded: {
+                const slotItem = rowSlotLoader.item
+                if (!slotItem)
+                    return
+                try {
+                    slotItem.result = row.entry
+                    slotItem.payload = row.entry && row.entry.payload ? row.entry.payload : ({})
+                    slotItem.themePal = Theme.pal
+                    slotItem.uiScale = Theme.uiScale
+                } catch (e) {
+                    console.warn("neoscope row slot context failed:", e)
+                }
+            }
+            onStatusChanged: {
+                if (status === Loader.Error)
+                    console.warn("neoscope row slot failed:", rowSlot.plugin, rowSlot.slot, source)
             }
         }
 

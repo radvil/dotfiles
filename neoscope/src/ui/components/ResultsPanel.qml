@@ -14,6 +14,7 @@ Rectangle {
     property int rowHeight: 0
     property int rowSpacing: 0
     property int rowRadius: 0
+    property int slotGeneration: 0
 
     signal entryActivated(var entry)
     signal entryHovered(int index)
@@ -102,6 +103,7 @@ Rectangle {
             isSelected: index === panel.selectedIndex
             rowHeight: panel.rowHeight
             rowRadius: panel.rowRadius
+            slotGeneration: panel.slotGeneration
             onActivated: (entry) => panel.entryActivated(entry)
             onHovered: panel.entryHovered(index)
         }

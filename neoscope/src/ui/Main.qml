@@ -138,12 +138,12 @@ Window {
     // read it from there instead of receiving them as properties).
     onPalChanged: {
         Theme.pal = pal
-        root.detailGeneration += 1
         root.syncDetailItem()
         root.syncSearchbarItem()
     }
     onUiScaleChanged: {
         Theme.uiScale = uiScale
+        root.detailGeneration += 1
         root.syncDetailItem()
         root.syncSearchbarItem()
     }
@@ -161,6 +161,9 @@ Window {
         root.pal = backend.currentPalette()
         root.searchPosition = backend.searchPosition()
         root.maxVisibleRows = backend.maxVisibleRows()
+        root.detailGeneration += 1
+        root.syncDetailItem()
+        root.syncSearchbarItem()
     }
 
     function resetToEmpty() {
@@ -415,6 +418,7 @@ Window {
             rowHeight: root.rowHeight
             rowSpacing: root.rowSpacing
             rowRadius: root.searchRadius
+            slotGeneration: root.detailGeneration
             results: root.results
             selectedIndex: root.selectedIndex
 

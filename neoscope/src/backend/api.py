@@ -24,7 +24,7 @@ from pathlib import Path
 from . import themes
 
 # QML slot names plugins may contribute to (ADR C1/C2). Unknown slots denied.
-UI_SLOT_NAMES = {"detail", "searchbar"}
+UI_SLOT_NAMES = {"detail", "searchbar", "row"}
 
 logger = logging.getLogger("neoscope")
 

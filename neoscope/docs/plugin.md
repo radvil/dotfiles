@@ -300,10 +300,12 @@ Supported keys:
 Plugins (trusted local code, like all plugins) may contribute a QML
 component for a core UI slot. See `docs/qml-slot-adr.md` for the full
 decision record. Currently supported slots: `detail` (panel for the
-selected result, below/above the results list) and `searchbar`
+selected result, below/above the results list), `searchbar`
 (display-only component overlaid on the search pill for the selected
 result; while loaded it takes visual precedence over the declarative
-`ui.searchBar` decoration, which remains the fallback on error/absent).
+`ui.searchBar` decoration, which remains the fallback on error/absent),
+and `row` (small display-only component inside a result row; bounded to
+visible delegates, loaded async, only for plugins that registered it).
 
 **Minimal end-to-end example** (see `src/plugins/qmlslot-demo/`, disabled by
 default; enable it then type `/slotdemo`):
