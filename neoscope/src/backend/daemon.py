@@ -7,6 +7,7 @@ imported by CLI-only code paths without Qt installed.
 import json
 import logging
 import os
+import secrets
 import shlex
 import socket
 import subprocess
@@ -15,6 +16,7 @@ import threading
 import time
 from urllib.parse import unquote
 
+from .apps import load_desktop_apps
 from .config import save_config
 from .palette import read_kde_palette
 from .paths import (
@@ -96,6 +98,7 @@ def _load_daemon_classes():
             self.plugins = self.rt.plugins
             self.schemes = self.rt.schemes
             self._system_palette = read_kde_palette()
+            self._armed_commands: dict[str, tuple[float, str]] = {}
             self._visible = False
             self._buffer = ""
             self._submit_pending = False
@@ -189,7 +192,23 @@ def _load_daemon_classes():
                         logger.warning(
                             "Plugin %s clear_cache failed: %s", plugin_id, exc
                         )
-                return {"ok": True, "cleared": cleared, "sizes": sizes}
+                # Rebuild the app index so newly installed apps appear and
+                # removed apps are pruned without a daemon restart.
+                self.apps = load_desktop_apps()
+                self.rt.apps = self.apps
+                return {"ok": True, "cleared": cleared, "sizes": sizes, "apps": len(self.apps)}
+            if cmd == "arm_command":
+                name = msg.get("name")
+                if not isinstance(name, str) or not name:
+                    return {"ok": False, "error": "missing command name"}
+                entry = self.rt.commands.get(name)
+                if not isinstance(entry, dict) or not callable(entry.get("handler")):
+                    return {"ok": False, "error": f"unknown command: {name}"}
+                if not entry.get("dangerous"):
+                    return {"ok": True, "token": ""}
+                token = secrets.token_hex(16)
+                self._armed_commands[name] = (time.monotonic() + 15.0, token)
+                return {"ok": True, "token": token}
             if cmd == "commands":
                 return {
                     "ok": True,
@@ -198,6 +217,7 @@ def _load_daemon_classes():
                             "id": c.get("id", ""),
                             "plugin": c.get("plugin", ""),
                             "description": c.get("description", ""),
+                            "dangerous": bool(c.get("dangerous")),
                         }
                         for c in self.rt.commands.values()
                     ],
@@ -210,6 +230,21 @@ def _load_daemon_classes():
                 if not isinstance(entry, dict) or not callable(entry.get("handler")):
                     return {"ok": False, "error": f"unknown command: {name}"}
                 args = msg.get("args") if isinstance(msg.get("args"), dict) else {}
+                if entry.get("dangerous"):
+                    armed = self._armed_commands.get(name)
+                    token = args.get("confirm_token")
+                    if (
+                        not armed
+                        or armed[0] <= time.monotonic()
+                        or not isinstance(token, str)
+                        or token != armed[1]
+                    ):
+                        self._armed_commands.pop(name, None)
+                        return {
+                            "ok": False,
+                            "error": f"dangerous command requires confirmation via /cmd: {name}",
+                        }
+                    self._armed_commands.pop(name, None)
                 ctx = {"config": self.config, "plugins": list(self.plugins.keys())}
                 try:
                     result = entry["handler"](args, ctx)
@@ -396,6 +431,24 @@ def _load_daemon_classes():
             # Plugin results follow app results. Search providers are
             # resolved before UI (runtime): always-visible first, then
             # no_results fallbacks (only when nothing matched yet).
+            # Registered-command metadata for command-listing plugins (e.g.
+            # /cmd); deduplicated by (plugin, id) since the registry also
+            # holds unqualified aliases.
+            commands_ctx = []
+            _seen_commands = set()
+            for _cmd in self.rt.commands.values():
+                if not isinstance(_cmd, dict):
+                    continue
+                _key = (str(_cmd.get("plugin", "")), str(_cmd.get("id", "")))
+                if not _cmd.get("id") or _key in _seen_commands:
+                    continue
+                _seen_commands.add(_key)
+                commands_ctx.append({
+                    "id": _key[1],
+                    "plugin": _key[0],
+                    "description": str(_cmd.get("description", "")),
+                    "dangerous": bool(_cmd.get("dangerous")),
+                })
             for provider in self.rt.search_providers:
                 plugin = provider["plugin"]
                 manifest = provider["manifest"]
@@ -407,6 +460,7 @@ def _load_daemon_classes():
                     "config": _plugin_config_section(
                         self.config, manifest["id"]
                     ),
+                    "commands": commands_ctx,
                 }
                 try:
                     items = provider["search"](raw_q, ctx)

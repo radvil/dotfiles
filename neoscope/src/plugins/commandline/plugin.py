@@ -1,0 +1,265 @@
+"""Commandline plugin: run SPECIFIC REGISTERED commands only.
+
+Trigger: ``/cmd`` (list registered commands) or ``/cmd <words>``
+(filter). There is no arbitrary shell: the query only *filters* the
+registered-command list; activation runs either this plugin's own
+allowlisted argv or dispatches another plugin's registered command
+through the daemon IPC ``command`` handler.
+
+Defaults (registered in ``setup``):
+  - Reboot / Power Off  (dangerous: two-step Enter confirmation)
+  - Lock Screen         (direct)
+  - Clear Cache         (direct: all plugin caches via daemon IPC,
+                         which also rebuilds the app index)
+
+Two-step confirmation: activating a dangerous command only *arms* it
+(the overlay closes, as after any activation). Reopening ``/cmd``
+within the confirmation window surfaces a single confirm row carrying
+a one-time nonce; activating that row executes only when the nonce
+matches a live arm. For commands owned by other plugins the arm also
+registers a daemon-side token (``arm_command`` IPC) and the daemon's
+``command`` handler refuses dangerous execution without it, so direct
+IPC/CLI invocation cannot bypass confirmation.
+
+See docs/plugin.md §9k.
+"""
+
+import logging
+import secrets
+import shutil
+import subprocess
+import time
+
+logger = logging.getLogger("neoscope.plugin.commandline")
+
+_CONFIRM_TTL_SECONDS = 15.0
+# Armed (awaiting confirmation) qualified ids -> (monotonic expiry,
+# one-time nonce, daemon arm token for foreign commands or "").
+_pending: dict[str, tuple[float, str, str]] = {}
+
+# Own allowlisted defaults. `argv: None` marks the special Clear Cache action.
+_DEFAULT_COMMANDS = [
+    {"id": "reboot", "title": "Reboot", "description": "Restart the system",
+     "dangerous": True, "argv": ["systemctl", "reboot"]},
+    {"id": "poweroff", "title": "Power Off", "description": "Shut down the system",
+     "dangerous": True, "argv": ["systemctl", "poweroff"]},
+    {"id": "lockscreen", "title": "Lock Screen", "description": "Lock the current session",
+     "dangerous": False, "argv": ["loginctl", "lock-session"]},
+    {"id": "clear-cache", "title": "Clear Cache",
+     "description": "Clear plugin caches and rebuild app index",
+     "dangerous": False, "argv": None},
+]
+_BY_ID = {cmd["id"]: cmd for cmd in _DEFAULT_COMMANDS}
+
+
+def _qualified(command_id: str, plugin_id: str) -> str:
+    return f"{plugin_id}:{command_id}" if plugin_id else command_id
+
+
+def _run(argv: list[str]) -> dict:
+    binary = shutil.which(argv[0])
+    if not binary:
+        logger.warning("%s not found; command unavailable", argv[0])
+        return {"ok": False, "error": f"{argv[0]} not found"}
+    try:
+        completed = subprocess.run(
+            [binary, *argv[1:]], capture_output=True, text=True, timeout=10, check=False
+        )
+    except OSError as exc:
+        logger.warning("Command %s failed: %s", argv[0], exc)
+        return {"ok": False, "error": str(exc)}
+    if completed.returncode != 0:
+        detail = (completed.stderr or completed.stdout or "").strip()[:200]
+        logger.warning("Command %s exited %s: %s", argv[0], completed.returncode, detail)
+    return {"ok": completed.returncode == 0, "returncode": completed.returncode}
+
+
+def _send_ipc(payload: dict) -> dict:
+    try:
+        from backend.ipc import send_ipc
+
+        return send_ipc(payload) or {}
+    except Exception as exc:  # noqa: BLE001 - plugin must stay crash-isolated
+        logger.warning("commandline IPC dispatch failed: %s", exc)
+        return {"ok": False, "error": str(exc)}
+
+
+def _execute_default(command_id: str) -> dict:
+    meta = _BY_ID.get(command_id)
+    if meta is None:
+        return {"ok": False, "error": f"unknown command: {command_id}"}
+    if meta["argv"] is None:  # Clear Cache: daemon clears all caches + rebuilds apps.
+        return _send_ipc({"cmd": "clear_cache"})
+    return _run(meta["argv"])
+
+
+def _make_handler(command_id: str):
+    def handler(args, ctx):  # IPC/CLI registered-command handler signature
+        return _execute_default(command_id)
+
+    return handler
+
+
+def setup(api):
+    """Register the default commands so /cmd and IPC share one registry."""
+    for meta in _DEFAULT_COMMANDS:
+        api.register_command(
+            meta["id"],
+            _make_handler(meta["id"]),
+            description=meta["description"],
+            dangerous=meta["dangerous"],
+        )
+
+
+def _trigger_filter(query: str) -> str | None:
+    """Return the /cmd filter text, or None when this is not a /cmd query."""
+    parts = query.strip().split(None, 1)
+    if not parts or parts[0].lower() != "/cmd":
+        return None
+    return parts[1].lower() if len(parts) > 1 else ""
+
+
+def _commands(ctx: dict) -> list[dict]:
+    """Registered commands from ctx (daemon), with own defaults as fallback."""
+    found: dict[str, dict] = {}
+    raw = ctx.get("commands") if isinstance(ctx, dict) else None
+    if isinstance(raw, list):
+        for item in raw:
+            if not isinstance(item, dict):
+                continue
+            cid = str(item.get("id") or "").strip()
+            if not cid:
+                continue
+            plugin_id = str(item.get("plugin") or "").strip()
+            qid = _qualified(cid, plugin_id)
+            if qid in found:
+                continue
+            meta = _BY_ID.get(cid) if plugin_id in ("", "commandline") else None
+            found[qid] = {
+                "id": cid,
+                "plugin": plugin_id,
+                "qualified": qid,
+                "title": meta["title"] if meta else cid.replace("-", " ").replace("_", " ").title(),
+                "description": str(item.get("description") or (meta["description"] if meta else "")),
+                "dangerous": bool(item.get("dangerous")),
+            }
+    order = []
+    for meta in _DEFAULT_COMMANDS:  # own defaults first, in declared order
+        qid = _qualified(meta["id"], "commandline")
+        entry = found.pop(qid, None) or found.pop(meta["id"], None)
+        if entry is None:
+            entry = {
+                "id": meta["id"], "plugin": "commandline", "qualified": qid,
+                "title": meta["title"], "description": meta["description"],
+                "dangerous": meta["dangerous"],
+            }
+        entry["qualified"] = qid
+        entry["plugin"] = "commandline"
+        order.append(entry)
+    order.extend(sorted(found.values(), key=lambda c: (c["plugin"], c["id"])))
+    return order
+
+
+def _prune_pending() -> None:
+    now = time.monotonic()
+    for qid in [q for q, entry in _pending.items() if entry[0] <= now]:
+        del _pending[qid]
+
+
+def _matches(cmd: dict, needle: str) -> bool:
+    if not needle:
+        return True
+    haystack = f"{cmd['id']} {cmd['title']} {cmd['description']} {cmd['plugin']}".lower()
+    return all(word in haystack for word in needle.split())
+
+
+def search(query: str, ctx: dict) -> list[dict]:
+    needle = _trigger_filter(query)
+    if needle is None:
+        return []
+    _prune_pending()
+    commands = _commands(ctx if isinstance(ctx, dict) else {})
+
+    # An armed dangerous command takes over the list as a confirm row.
+    for cmd in commands:
+        armed = _pending.get(cmd["qualified"])
+        if armed is not None and _matches(cmd, needle):
+            return [{
+                "title": f"Confirm: {cmd['title']}?",
+                "subtitle": f"Press Enter again to execute · {cmd['description']}",
+                "payload": {
+                    "command_id": cmd["qualified"],
+                    "id": cmd["id"],
+                    "plugin": cmd["plugin"],
+                    "dangerous": True,
+                    "confirm": True,
+                    "nonce": armed[1],
+                },
+            }]
+
+    results = []
+    for cmd in commands:
+        if not _matches(cmd, needle):
+            continue
+        hint = "Enter: confirm needed" if cmd["dangerous"] else "Enter: run"
+        owner = f" · {cmd['plugin']}" if cmd["plugin"] and cmd["plugin"] != "commandline" else ""
+        results.append({
+            "title": cmd["title"],
+            "subtitle": f"Command · {hint}{owner}",
+            "payload": {
+                "command_id": cmd["qualified"],
+                "id": cmd["id"],
+                "plugin": cmd["plugin"],
+                "dangerous": cmd["dangerous"],
+                "confirm": False,
+            },
+        })
+    return results
+
+
+def activate(payload: dict, ctx: dict, secondary: bool = False) -> None:
+    if not isinstance(payload, dict):
+        return
+    command_id = str(payload.get("id") or "")
+    plugin_id = str(payload.get("plugin") or "")
+    qualified = str(payload.get("command_id") or _qualified(command_id, plugin_id))
+    if not command_id:
+        return
+
+    arm_token = ""
+    if payload.get("dangerous"):
+        _prune_pending()
+        if not payload.get("confirm"):
+            nonce = secrets.token_hex(8)
+            if not (plugin_id == "commandline" and command_id in _BY_ID):
+                resp = _send_ipc({"cmd": "arm_command", "name": qualified})
+                if not resp.get("ok"):
+                    logger.warning("commandline: %s arm refused: %s", qualified, resp.get("error", "unknown error"))
+                    return
+                arm_token = str(resp.get("token") or "")
+            _pending[qualified] = (
+                time.monotonic() + _CONFIRM_TTL_SECONDS,
+                nonce,
+                arm_token,
+            )
+            logger.warning("commandline: %s armed; reopen /cmd and press Enter to confirm", qualified)
+            return
+        armed = _pending.get(qualified)
+        if armed is None or str(payload.get("nonce") or "") != armed[1]:
+            logger.warning("commandline: %s confirm refused (no live arm/nonce match)", qualified)
+            return
+        _pending.pop(qualified, None)
+        arm_token = armed[2]
+
+    if plugin_id == "commandline" and command_id in _BY_ID:
+        result = _execute_default(command_id)
+    else:
+        result = _send_ipc({"cmd": "command", "name": qualified, "args": {"confirm_token": arm_token}})
+    if isinstance(result, dict) and result.get("ok") is False:
+        logger.warning("commandline: %s failed: %s", qualified, result.get("error", "unknown error"))
+
+
+def clear_cache() -> int:
+    # Own cache is empty; Clear Cache execution clears every plugin via the
+    # daemon clear_cache IPC (which also rebuilds the app index).
+    return 0

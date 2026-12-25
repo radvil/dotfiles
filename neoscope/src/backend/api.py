@@ -127,8 +127,12 @@ class PluginAPI:
         self.search_providers.append(entry)
 
     # ---- commands / keybindings / actions ----
-    def register_command(self, name: str, handler, *, description: str = "") -> None:
-        """Register a named command (callable via IPC/CLI in future)."""
+    def register_command(self, name: str, handler, *, description: str = "", dangerous: bool = False) -> None:
+        """Register a named command (callable via IPC/CLI and listed by /cmd).
+
+        `dangerous=True` marks the command for two-step confirmation in the
+        commandline plugin's UI before it runs.
+        """
         if not isinstance(name, str) or not name.strip() or not callable(handler):
             self.logger.warning("register_command: invalid command")
             return
@@ -137,6 +141,7 @@ class PluginAPI:
             "plugin": self.plugin_id,
             "handler": handler,
             "description": str(description or ""),
+            "dangerous": bool(dangerous),
         })
 
     def register_keybinding(self, scope: str, combo: str, action: str) -> None:

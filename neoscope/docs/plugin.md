@@ -476,6 +476,7 @@ one is the reference example to copy.
 | Window | `win` / `w/` (KWin) | [§9h](#9h-window-switcher-kwin) |
 | Audio Sink | `/sink` / `/audio` (pactl/wpctl) | [§9i](#9i-audio-sink) |
 | Tmux | `/tmux` / `/mx` | [§9j](#9j-tmux-sessions) |
+| Command Line | `/cmd` | [§9k](#9k-command-line) |
 
 ### Plugin dependencies
 
@@ -493,6 +494,7 @@ when one is missing — a plugin dependency never breaks the daemon:
 | Window | KDE Plasma/KWin on the session bus + `busctl` (systemd) | plugin dormant |
 | Audio Sink | `pactl` (PipeWire/PulseAudio) or `wpctl` (wireplumber) | plugin dormant |
 | Tmux | `tmux` (+ a terminal to attach: kitty/`$TERMINAL`/xdg-terminal-exec) | plugin dormant; switching still works inside tmux |
+| Command Line | `systemctl` / `loginctl` (systemd/logind) for power/lock actions | those actions log a warning and no-op; plugin listing still works |
 | Color, Emoji, Calculator | none beyond the clipboard tool | — |
 
 Install hints: `sudo dnf install wl-clipboard cliphist xdg-utils` (Nobara/
@@ -773,6 +775,44 @@ Converter, apps) keep their own symbolic triggers.
   warning, key falls through) so the overlay can't kill your own
   shell; the list refreshes after a successful kill.
 - Dormant without `tmux`; no daemon/QML changes needed.
+
+### 9k. Command Line
+
+`src/plugins/commandline/` — run **registered commands only**. There is
+no arbitrary shell: the query only filters the registered-command list.
+
+| Query | Result |
+|---|---|
+| `/cmd` | all registered commands |
+| `/cmd <words>` | commands whose id/title/description/plugin match every word |
+
+- **Registry:** the daemon passes registered-command metadata
+  (`ctx["commands"]`: `id`, `plugin`, `description`, `dangerous`) to
+  `search()`. This plugin registers its defaults in `setup(api)` via
+  `api.register_command(..., dangerous=...)`; other plugins may register
+  more the same way and they appear under `/cmd` too (executed through
+  the daemon `command` IPC dispatch).
+- **Defaults:** Reboot (`systemctl reboot`), Power Off
+  (`systemctl poweroff`), Lock Screen (`loginctl lock-session`),
+  Clear Cache (below). Power/lock outcomes depend on systemd/logind and
+  polkit policy; failures are logged, never fatal.
+- **Confirmation (dangerous):** Reboot/Power Off are `dangerous=True`.
+  Activating one only *arms* it for a short window (the overlay closes,
+  as after any activation); reopening `/cmd` then shows a single
+  `Confirm: …?` row carrying a one-time nonce, and activating that row
+  executes only when the nonce matches a live arm. Arming expires
+  automatically. For commands owned by other plugins the arm also
+  registers a daemon-side token (`arm_command` IPC), and the daemon's
+  `command` handler refuses dangerous execution without a valid,
+  unexpired token — direct `neoscope command <name>` IPC/CLI invocation
+  therefore cannot bypass confirmation.
+- **Clear Cache:** clears every plugin's `clear_cache()` hook (same as
+  `neoscope clear-cache`) **and rebuilds the app index** in the daemon
+  (`load_desktop_apps()`), so newly installed apps appear and removed
+  apps are pruned without a daemon restart. The daemon response
+  includes the rebuilt app count.
+- Dormant actions: missing `systemctl`/`loginctl` logs a warning and
+  no-ops that command; listing still works.
 
 ## 10. Testing a plugin
 
