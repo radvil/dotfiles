@@ -341,7 +341,7 @@ Plugins return dicts; the daemon normalizes/validates them
 | `badge` | string | no | Small status badge shown on the result row (e.g. `active`, `default`, `muted`). |
 | `badges` | list[string] | no | Multiple badges (first is also exposed as `badge`). |
 | `preview` | object | no | Declarative preview payload (`title/body/lines/kv/image/format`). Can also be provided via provider `preview()` hook. |
-| `ui` | object | no | Declarative UI hints (generic). Example: `{"border": "rainbow"}` (used by searchbar decoration slot). |
+| `ui` | object | no | Declarative UI hints, **validated** by the daemon: unknown keys and invalid values are dropped (one deduped warning per plugin+key, logged as `result ui: … (dropped)`) and never reach QML; if nothing survives, `ui` is omitted. Canonical shape: `{"searchBar": {"border": "rainbow"\|"solid"\|"none", "borderColor": "#RRGGBB" or "#AARRGGBB", "borderWidth": 0–8}, "row": {"badgeTone": "<token>", "accent": "<hex>"}}`. Legacy alias `{"border": "rainbow"}` means `searchBar.border` (the daemon also mirrors it back top-level until the searchbar-decoration migration, task B1). Omit `ui` to keep defaults. |
 
 Daemon-added fields (plugins must not set these):
 

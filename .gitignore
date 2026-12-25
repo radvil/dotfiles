@@ -35,5 +35,8 @@ __pycache__/
 
 # Custom agent workflow
 .team/
+.agents/
+skills-lock.json
+neoscope/docs/roadmap.md
 CLAUDE.md
 AGENTS.md

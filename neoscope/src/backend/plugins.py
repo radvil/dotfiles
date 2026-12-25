@@ -6,7 +6,9 @@ See ``docs/plugin.md`` for the full contract.
 import importlib.util
 import json
 import logging
+import math
 import os
+import re
 
 from .paths import PLUGINS_DIR, USER_PLUGINS_DIR
 from . import themes as _themes
@@ -170,6 +172,104 @@ def _resolve_plugin_asset(plugin: dict, value: object) -> str:
     return value
 
 
+# --- result.ui validation (roadmap A1) -------------------------------------
+# Allowlist for the declarative UI hints a result may carry; anything else is
+# dropped (with one deduped warning per plugin+key) so a bad `ui` dict can
+# never reach QML or crash search (plugin.md R9). Canonical shape:
+#   {"searchBar": {"border": "rainbow"|"solid"|"none", "borderColor": <hex>,
+#                  "borderWidth": 0..8},
+#    "row": {"badgeTone": <token>, "accent": <hex>}}
+# Legacy {"border": "rainbow"} is an alias for searchBar.border and is also
+# mirrored back at top level until task B1 migrates Main.qml off `ui.border`.
+_UI_BORDER_STYLES = {"rainbow", "solid", "none"}
+_UI_HEX_COLOR = re.compile(r"^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
+_UI_BADGE_TONE = re.compile(r"^[a-z0-9_-]+$")
+_ui_warned: set[str] = set()
+
+
+def _warn_ui_once(plugin_id: str, what: str) -> None:
+    key = f"{plugin_id}:{what}"
+    if key not in _ui_warned:
+        _ui_warned.add(key)
+        logger.warning("Plugin %s result ui: %s (dropped)", plugin_id, what)
+
+
+def _ui_hex_color(value: object) -> str | None:
+    return value if isinstance(value, str) and _UI_HEX_COLOR.match(value) else None
+
+
+def _normalize_result_ui(ui: object, plugin_id: str) -> dict:
+    """Validate/coerce a result's `ui` dict; return {} if nothing survives."""
+    if not isinstance(ui, dict):
+        return {}
+    search_bar: dict = {}
+    row: dict = {}
+    legacy_border: str | None = None
+    for key, value in ui.items():
+        if key == "border":
+            if isinstance(value, str) and value.lower() in _UI_BORDER_STYLES:
+                legacy_border = value.lower()
+            else:
+                _warn_ui_once(plugin_id, f"invalid border {value!r}")
+        elif key == "searchBar":
+            if not isinstance(value, dict):
+                _warn_ui_once(plugin_id, "searchBar is not an object")
+                continue
+            for sub_key, sub_value in value.items():
+                if sub_key == "border":
+                    if isinstance(sub_value, str) and sub_value.lower() in _UI_BORDER_STYLES:
+                        search_bar["border"] = sub_value.lower()
+                    else:
+                        _warn_ui_once(plugin_id, f"invalid searchBar.border {sub_value!r}")
+                elif sub_key == "borderColor":
+                    color = _ui_hex_color(sub_value)
+                    if color is not None:
+                        search_bar["borderColor"] = color
+                    else:
+                        _warn_ui_once(plugin_id, f"invalid searchBar.borderColor {sub_value!r}")
+                elif sub_key == "borderWidth":
+                    if (
+                        isinstance(sub_value, bool)
+                        or not isinstance(sub_value, (int, float))
+                        or (isinstance(sub_value, float) and not math.isfinite(sub_value))
+                    ):
+                        _warn_ui_once(plugin_id, f"invalid searchBar.borderWidth {sub_value!r}")
+                    else:
+                        search_bar["borderWidth"] = max(0, min(8, int(sub_value)))
+                else:
+                    _warn_ui_once(plugin_id, f"unknown searchBar key {sub_key!r}")
+        elif key == "row":
+            if not isinstance(value, dict):
+                _warn_ui_once(plugin_id, "row is not an object")
+                continue
+            for sub_key, sub_value in value.items():
+                if sub_key == "badgeTone":
+                    if isinstance(sub_value, str) and _UI_BADGE_TONE.match(sub_value.lower()):
+                        row["badgeTone"] = sub_value.lower()
+                    else:
+                        _warn_ui_once(plugin_id, f"invalid row.badgeTone {sub_value!r}")
+                elif sub_key == "accent":
+                    color = _ui_hex_color(sub_value)
+                    if color is not None:
+                        row["accent"] = color
+                    else:
+                        _warn_ui_once(plugin_id, f"invalid row.accent {sub_value!r}")
+                else:
+                    _warn_ui_once(plugin_id, f"unknown row key {sub_key!r}")
+        else:
+            _warn_ui_once(plugin_id, f"unknown key {key!r}")
+    if legacy_border is not None and "border" not in search_bar:
+        search_bar["border"] = legacy_border
+    normalized: dict = {}
+    if search_bar:
+        normalized["searchBar"] = search_bar
+        if "border" in search_bar:
+            normalized["border"] = search_bar["border"]
+    if row:
+        normalized["row"] = row
+    return normalized
+
+
 def _normalize_plugin_result(item: object, plugin: dict, provider_id: str = "") -> dict | None:
     if not isinstance(item, dict):
         return None
@@ -209,8 +309,8 @@ def _normalize_plugin_result(item: object, plugin: dict, provider_id: str = "") 
     preview = item.get("preview")
     if isinstance(preview, dict):
         result["preview"] = preview
-    # pass through declarative UI hints (style/decoration) if present
-    ui = item.get("ui")
-    if isinstance(ui, dict):
+    # Declarative UI hints (style/decoration): validated allowlist only.
+    ui = _normalize_result_ui(item.get("ui"), manifest["id"])
+    if ui:
         result["ui"] = ui
     return result
