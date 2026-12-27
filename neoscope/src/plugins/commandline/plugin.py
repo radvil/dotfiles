@@ -11,6 +11,7 @@ Defaults (registered in ``setup``):
   - Lock Screen         (dangerous: two-step Enter confirmation)
   - Clear Cache         (direct: all plugin caches via daemon IPC,
                          which also rebuilds the app index)
+  - Switch to Dark/Light Mode (applies kapture preset, skips wallpaper/panel-layout; also sets neoscope theme)
 
 Two-step confirmation: this plugin binds ``Return`` (manifest
 ``keybindings.confirm`` -> ``handle_action``), so pressing Enter on a
@@ -38,6 +39,7 @@ import time
 
 logger = logging.getLogger("neoscope.plugin.commandline")
 
+_api = None
 _CONFIRM_TTL_SECONDS = 10.0
 # Armed (awaiting confirmation) qualified ids -> (monotonic expiry,
 # one-time nonce, daemon arm token for foreign commands or "").
@@ -54,6 +56,18 @@ _DEFAULT_COMMANDS = [
     {"id": "clear-cache", "title": "Clear Cache",
      "description": "Clear plugin caches and rebuild app index",
      "dangerous": False, "argv": None, "icon": "edit-clear-history"},
+    {"id": "switch-dark-mode", "title": "Switch to Dark Mode",
+     "description": "Apply kapture default-dark preset + lovi-sophia theme",
+     "dangerous": False,
+     "argv": ["kapture", "apply", "default-dark", "--theme=light", "--no-overlay",
+              "--skip=wallpaper,window-rules,panel-layout", "--yes"],
+     "icon": "weather-clear-night"},
+    {"id": "switch-light-mode", "title": "Switch to Light Mode",
+     "description": "Apply kapture default-light preset + lovi-patricia theme",
+     "dangerous": False,
+     "argv": ["kapture", "apply", "default-light", "--theme=dark", "--no-overlay",
+              "--skip=wallpaper,window-rules,panel-layout", "--yes"],
+     "icon": "weather-clear"},
 ]
 _BY_ID = {cmd["id"]: cmd for cmd in _DEFAULT_COMMANDS}
 _DANGEROUS_IDS = {cmd["id"] for cmd in _DEFAULT_COMMANDS if cmd.get("dangerous")}
@@ -130,8 +144,17 @@ def _make_handler(command_id: str):
     return handler
 
 
+# Neoscope colorscheme to apply alongside dark/light mode commands.
+_MODE_THEME = {
+    "switch-dark-mode": "lovi-sophia",
+    "switch-light-mode": "lovi-patricia",
+}
+
+
 def setup(api):
     """Register the default commands so /cmd and IPC share one registry."""
+    global _api
+    _api = api
     for meta in _DEFAULT_COMMANDS:
         api.register_command(
             meta["id"],
@@ -318,6 +341,13 @@ def _run_payload(payload: dict) -> str:
             _notify("Neoscope: cache cleared", body)
         else:
             _notify("Neoscope: clear cache failed", str((result or {}).get("error", "unknown error")))
+    # Dark/Light mode: also switch neoscope colorscheme.
+    if own_default and ok and command_id in _MODE_THEME and _api is not None:
+        theme_name = _MODE_THEME[command_id]
+        if _api.apply_theme(theme_name):
+            logger.info("commandline: applied neoscope theme %s", theme_name)
+        else:
+            logger.warning("commandline: failed to apply neoscope theme %s", theme_name)
     return "executed"
 
 

@@ -136,7 +136,7 @@ ForegroundVisited=173,101,175
 AccentColor=0,0,0,0
 ColorScheme=TintedNobara
 ColorSchemeHash=4298368531704c54fdf19b431798505f7ddde878
-LastUsedCustomAccentColor=241,86,84
+LastUsedCustomAccentColor=239,112,106
 TerminalApplication=alacritty
 TerminalService=Alacritty.desktop
 UseSystemBell=true
@@ -178,7 +178,7 @@ Sort directories first=true
 Sort hidden files last=false
 Sort reversed=false
 Speedbar Width=175
-View Style=DetailTree
+View Style=Simple
 
 [KScreen]
 ScreenScaleFactors=eDP-1=1;

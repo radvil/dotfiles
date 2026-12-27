@@ -23,7 +23,7 @@ THEME = {
         "accent": "#A6B5D4",
         "border": "#958997"
     }
-WALLPAPER = "/home/radvil/Pictures/Wallpapers/1440p/sophia.jpg"
+WALLPAPER = "/home/radvil/Pictures/Wallpapers/1440p/wpp-dark-mode.png"
 LOVI_VARIANT = "sophia"
 DEFAULT_NVIM_RELOAD_COMMAND = "LoviReload {variant}"
 

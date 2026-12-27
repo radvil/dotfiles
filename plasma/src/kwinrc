@@ -318,5 +318,3 @@ BorderSize=None
 BorderSizeAuto=false
 ButtonsOnLeft=XIAH
 ButtonsOnRight=SFM
-library=org.kde.oxygen
-theme=Oxygen

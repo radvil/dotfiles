@@ -37,6 +37,6 @@ __pycache__/
 .team/
 .agents/
 skills-lock.json
-neoscope/docs/roadmap.md
+neoscope/docs
 CLAUDE.md
 AGENTS.md
