@@ -7,7 +7,7 @@ return {
   lazy = false,
   priority = 9997,
   opts = {
-    variant = "sophia",
+    variant = "swampy",
     style = "balanced",
     transparent = false,
     dim_inactive = true,

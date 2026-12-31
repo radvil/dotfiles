@@ -4,7 +4,7 @@
 # repo derivation if it is unset (00-env failed or fragment order
 # changed). NOTE: unlike fish, bash skips starship inside distrobox
 # (fastfetch greeting only) - preserved legacy behavior.
-export STARSHIP_CONFIG="${STARSHIP_CONFIG:-$DOTFILES/starship/src/starship.toml}"
+export STARSHIP_CONFIG="${STARSHIP_CONFIG:-$DOTFILES/starship/src/current.toml}"
 
 function setup() {
   if command -v starship &>/dev/null; then

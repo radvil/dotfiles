@@ -244,23 +244,22 @@ view_zoom_in=Meta++\tMeta+=,Meta++\tMeta+=,Zoom In
 view_zoom_out=Meta+-,Meta+-,Zoom Out
 
 [kwin][$InverseAction]
-Cycle Overview=Cycle Overview Opposite
-Decrease Opacity=Increase Opacity
+Cycle Overview Opposite=Cycle Overview
+Increase Opacity=Decrease Opacity
 MoveZoomDown=MoveZoomUp
 MoveZoomRight=MoveZoomLeft
 Switch One Desktop Down=Switch One Desktop Up
 Switch One Desktop to the Left=Switch One Desktop to the Right
+Switch Window Down=Switch Window Up
 Switch Window Right=Switch Window Left
-Switch Window Up=Switch Window Down
-Switch to Previous Desktop=Switch to Next Desktop
+Switch to Next Desktop=Switch to Previous Desktop
 Switch to Previous Screen=Switch to Next Screen
 Switch to Screen Above=Switch to Screen Below
 Switch to Screen to the Right=Switch to Screen to the Left
 Walk Through Windows (Reverse)=Walk Through Windows
-Walk Through Windows Alternative (Reverse)=Walk Through Windows Alternative
-Walk Through Windows of Current Application (Reverse)=Walk Through Windows of Current Application
-Walk Through Windows of Current Application Alternative (Reverse)=Walk Through Windows of Current Application Alternative
-Window Grow Vertical=Window Shrink Vertical
+Walk Through Windows Alternative=Walk Through Windows Alternative (Reverse)
+Walk Through Windows of Current Application=Walk Through Windows of Current Application (Reverse)
+Walk Through Windows of Current Application Alternative=Walk Through Windows of Current Application Alternative (Reverse)
 Window One Desktop Up=Window One Desktop Down
 Window One Desktop to the Left=Window One Desktop to the Right
 Window One Screen Down=Window One Screen Up
@@ -269,9 +268,10 @@ Window Pack Down=Window Pack Up
 Window Pack Left=Window Pack Right
 Window Raise=Window Lower
 Window Shrink Horizontal=Window Grow Horizontal
+Window Shrink Vertical=Window Grow Vertical
+Window to Next Screen=Window to Previous Screen
 Window to Previous Desktop=Window to Next Desktop
-Window to Previous Screen=Window to Next Screen
-view_zoom_in=view_zoom_out
+view_zoom_out=view_zoom_in
 
 [mediacontrol]
 _k_friendly_name=Media Controller
@@ -311,7 +311,7 @@ powerProfile=Battery\tMeta+B,Battery\tMeta+B,Switch Power Profile
 [plasmashell]
 Slideshow Wallpaper Next Image=none,none,Next Wallpaper Image
 _k_friendly_name=plasmashell
-activate application launcher=none,Meta\tAlt+F1,Activate Application Launcher
+activate application launcher=Meta+/,Meta\tAlt+F1,Activate Application Launcher
 activate next task manager entry=Meta+Ctrl+PgDown,Meta+Ctrl+PgDown,Activate Next Task Manager Entry
 activate previous task manager entry=Meta+Ctrl+PgUp,Meta+Ctrl+PgUp,Activate Previous Task Manager Entry
 activate task manager entry 1=none,Meta+1,Activate Task Manager Entry 1
@@ -363,7 +363,7 @@ _launch=Ctrl+Alt+-
 _launch=Ctrl+Alt+=
 
 [services][net.local.neoscope.desktop]
-_launch=Meta+Space\tMeta+/
+_launch=Meta+Space
 
 [services][org.kde.konsole.desktop]
 _launch=none

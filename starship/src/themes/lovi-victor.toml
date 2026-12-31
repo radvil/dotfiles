@@ -1,0 +1,128 @@
+# Lovi (victor)
+palette = "lovi_victor"
+
+format = """
+[░▒▓](red)\
+$username\
+[](bg:orange fg:red)\
+$directory\
+[](fg:orange bg:yellow)\
+$git_branch\
+$git_status\
+[](fg:yellow bg:green)\
+$c\
+$elixir\
+$elm\
+$golang\
+$haskell\
+$java\
+$julia\
+$nodejs\
+$nim\
+$rust\
+[](fg:green bg:blue)\
+$docker_context\
+[](fg:blue bg:indigo)\
+$time\
+[ ](fg:indigo)\
+\n$character"""
+
+# Disable the blank line at the start of the prompt
+add_newline = false
+
+[username]
+show_always = true
+style_user = "bg:red fg:bg_fg"
+style_root = "bg:red fg:bg_fg"
+format = '[ 󰄛 $user ]($style)'
+
+[directory]
+style = "bg:orange fg:bg_fg"
+format = "[ $path ]($style)"
+truncation_length = 3
+truncation_symbol = "~/"
+
+[directory.substitutions]
+"Documents" = " "
+"Downloads" = " "
+"Music" = " "
+"Pictures" = " "
+
+[c]
+symbol = " "
+style = "bg:green fg:bg_fg"
+format = '[[ $symbol ($version) ](bg:green fg:bg_fg)]($style)'
+
+[docker_context]
+symbol = " "
+style = "bg:blue fg:bg_fg"
+format = '[[ $symbol $context ](bg:blue fg:bg_fg)]($style) $path'
+
+[elixir]
+symbol = " "
+style = "bg:green fg:bg_fg"
+format = '[[ $symbol ($version) ](bg:green fg:bg_fg)]($style)'
+
+[elm]
+symbol = " "
+style = "bg:green fg:bg_fg"
+format = '[[ $symbol ($version) ](bg:green fg:bg_fg)]($style)'
+
+[git_branch]
+symbol = ""
+style = "bg:yellow fg:bg_fg"
+format = '[[ $symbol $branch ](bg:yellow fg:bg_fg)]($style)'
+
+[git_status]
+style = "bg:yellow fg:bg_fg"
+format = '[[($all_status$ahead_behind )](bg:yellow fg:bg_fg)]($style)'
+
+[golang]
+symbol = ""
+style = "bg:green fg:bg_fg"
+format = '[[ $symbol ($version) ](bg:green fg:bg_fg)]($style)'
+
+[haskell]
+symbol = " "
+style = "bg:green fg:bg_fg"
+format = '[[ $symbol ($version) ](bg:green fg:bg_fg)]($style)'
+
+[java]
+symbol = " "
+style = "bg:green fg:bg_fg"
+format = '[[ $symbol ($version) ](bg:green fg:bg_fg)]($style)'
+
+[julia]
+symbol = " "
+style = "bg:green fg:bg_fg"
+format = '[[ $symbol ($version) ](bg:green fg:bg_fg)]($style)'
+
+[nodejs]
+symbol = ""
+style = "bg:green fg:bg_fg"
+format = '[[ $symbol ($version) ](bg:green fg:bg_fg)]($style)'
+
+[nim]
+symbol = " "
+style = "bg:green fg:bg_fg"
+format = '[[ $symbol ($version) ](bg:green fg:bg_fg)]($style)'
+
+[rust]
+symbol = ""
+style = "bg:green fg:bg_fg"
+format = '[[ $symbol ($version) ](bg:green fg:bg_fg)]($style)'
+
+[time]
+disabled = false
+time_format = "%R" # Hour:Minute Format
+style = "bg:indigo fg:bg_fg"
+format = '[[   $time ](bg:indigo fg:bg_fg)]($style)'
+
+[palettes.lovi_victor]
+bg_fg = "#04313C"
+red = "#dc322f"
+orange = "#cb4b16"
+yellow = "#b58900"
+green = "#859900"
+blue = "#5DDBE5"
+indigo = "#268bd2"

@@ -1,0 +1,1 @@
+/media/data/Projects/Personal/dotfiles/plasma/scripts/lovi/lovi-theme.fish

@@ -45,3 +45,6 @@ set --global fish_pager_color_selected_background -r
 # installer blocks here — they get versioned and duplicated.
 
 source $HOME/.google-cloud-cli/google-cloud-sdk/path.fish.inc
+
+# Added by aisw
+aisw shell-hook fish | source
