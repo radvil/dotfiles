@@ -26,6 +26,11 @@ if ok and type(theme) == "table" then
 	end
 end
 
+local ok_op, opacity = pcall(dofile, wz.config_dir .. "/opacity.lua")
+if ok_op and type(opacity) == "table" and opacity.window_background_opacity ~= nil then
+	opts.window_background_opacity = opacity.window_background_opacity
+end
+
 return {
 	setup = function(config)
 		for key, value in pairs(opts) do

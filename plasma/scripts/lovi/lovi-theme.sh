@@ -14,11 +14,13 @@ SCRIPT_PATH="$SCRIPT_DIR/$(basename "$SOURCE")"
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/lovi-theme"
 KDE_DEFAULT_FILE="$STATE_DIR/kde-default-scheme"
 STATE_THEME_FILE="$STATE_DIR/current"
+STATE_TRANS_FILE="$STATE_DIR/transparent"
 
 BIN_TARGET="$HOME/.local/bin/lovi-theme"
 FISH_COMP_TARGET="$HOME/.config/fish/completions/lovi-theme.fish"
 
 APPS=(kitty alacritty wezterm tmux starship kde)
+TRANS_APPS=(kitty alacritty wezterm neovim)
 
 # ---------------------------------------------------------------------------
 # UI / Formatting helpers
@@ -241,6 +243,226 @@ reload_tmux() {
   fi
 }
 
+get_neovim_default_variant() {
+  local lovi_lua="$SCRIPT_DIR/../../../neovim/src/lazyvim/lua/plugins/colorscheme/lovi.lua"
+  local default_var=""
+  if [[ -f "$lovi_lua" ]]; then
+    default_var="$(sed -n 's/^[[:space:]]*local default_variant = "\([^"]*\)".*/\1/p' "$lovi_lua" | head -n 1)"
+  fi
+  echo "${default_var:-swampy}"
+}
+
+get_neovim_default_transparent() {
+  local lovi_lua="$SCRIPT_DIR/../../../neovim/src/lazyvim/lua/plugins/colorscheme/lovi.lua"
+  local default_tr=""
+  if [[ -f "$lovi_lua" ]]; then
+    default_tr="$(sed -n 's/^[[:space:]]*local default_transparent = \(true\|false\).*/\1/p' "$lovi_lua" | head -n 1)"
+  fi
+  echo "${default_tr:-false}"
+}
+
+set_neovim_transparent() {
+  local target="$1"
+  command -v nvim >/dev/null 2>&1 || return 0
+
+  local runtime_dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+  local sock count=0
+  local expr="luaeval(\"(function() local ok, l = pcall(require, 'lovi'); if ok and l.config:get().transparent ~= ${target} then vim.cmd('LoviToggle transparent') end end)()\")"
+  shopt -s nullglob
+  for sock in "$runtime_dir"/nvim.*.0 /tmp/nvim."${USER:-$(id -un)}"/*/nvim.*.0; do
+    [[ -S "$sock" ]] || continue
+    nohup timeout 2 nvim --headless --server "$sock" --remote-expr "$expr" >/dev/null 2>&1 &
+    ((count+=1))
+  done
+  shopt -u nullglob
+
+  if [[ "$count" -gt 0 ]]; then
+    log_success "$(printf '%-10s Synced %d active instance(s) %s' "Neovim" "$count" "$(dim "transparent=${target}")")"
+  fi
+}
+
+reload_kitty_opacity() {
+  local val="$1"
+  if pgrep -x kitty >/dev/null 2>&1; then
+    if command -v kitty >/dev/null 2>&1; then
+      kitty @ --to unix:/tmp/kitty set-background-opacity "$val" >/dev/null 2>&1 || true
+    fi
+    pkill -SIGUSR1 -x kitty >/dev/null 2>&1 || true
+  fi
+}
+
+write_opacity_files() {
+  local mode="$1" dry_run="$2" only_csv="$3" skip_csv="$4"
+  local kitty_val alacritty_val wezterm_val nvim_val
+
+  case "$mode" in
+    on)
+      kitty_val="0.90"; alacritty_val="0.90"; wezterm_val="0.90"; nvim_val="true"
+      ;;
+    off)
+      kitty_val="1.00"; alacritty_val="1.0"; wezterm_val="1.0"; nvim_val="false"
+      ;;
+    reset)
+      kitty_val="0.85"; alacritty_val="0.9"; wezterm_val="0.93"
+      nvim_val="$(get_neovim_default_transparent)"
+      ;;
+  esac
+
+  if should_run_app "kitty" "$only_csv" "$skip_csv"; then
+    local kf="$HOME/.config/kitty/themes/opacity.conf"
+    if [[ "$dry_run" == "true" ]]; then
+      log_dry "$(printf '%-10s Set background_opacity %s %s' "Kitty" "$kitty_val" "$(dim "$kf")")"
+    else
+      mkdir -p "$(dirname "$kf")"
+      printf '# Managed by lovi-theme\nbackground_opacity %s\n' "$kitty_val" > "$kf"
+      reload_kitty_opacity "$kitty_val"
+      log_success "$(printf '%-10s Set opacity %s' "Kitty" "$(dim "$kitty_val")")"
+    fi
+  fi
+
+  if should_run_app "alacritty" "$only_csv" "$skip_csv"; then
+    local af="$HOME/.config/alacritty/opacity.toml"
+    if [[ "$dry_run" == "true" ]]; then
+      log_dry "$(printf '%-10s Set opacity %s %s' "Alacritty" "$alacritty_val" "$(dim "$af")")"
+    else
+      mkdir -p "$(dirname "$af")"
+      printf '# Managed by lovi-theme\n[window]\nopacity = %s\n' "$alacritty_val" > "$af"
+      reload_alacritty
+      log_success "$(printf '%-10s Set opacity %s' "Alacritty" "$(dim "$alacritty_val")")"
+    fi
+  fi
+
+  if should_run_app "wezterm" "$only_csv" "$skip_csv"; then
+    local wf="$HOME/.config/wezterm/opacity.lua"
+    if [[ "$mode" == "reset" ]]; then
+      if [[ "$dry_run" == "true" ]]; then
+        log_dry "$(printf '%-10s Remove override %s %s' "WezTerm" "$(dim "$wf")" "$(dim "(default 0.93)")")"
+      else
+        rm -f "$wf"
+        log_success "$(printf '%-10s Restored default opacity %s' "WezTerm" "$(dim "0.93")")"
+      fi
+    else
+      if [[ "$dry_run" == "true" ]]; then
+        log_dry "$(printf '%-10s Set window_background_opacity %s %s' "WezTerm" "$wezterm_val" "$(dim "$wf")")"
+      else
+        mkdir -p "$(dirname "$wf")"
+        printf '-- Managed by lovi-theme\nreturn { window_background_opacity = %s }\n' "$wezterm_val" > "$wf"
+        log_success "$(printf '%-10s Set opacity %s' "WezTerm" "$(dim "$wezterm_val")")"
+      fi
+    fi
+  fi
+
+  if should_run_app "neovim" "$only_csv" "$skip_csv"; then
+    if [[ "$dry_run" == "true" ]]; then
+      log_dry "$(printf '%-10s Set transparent=%s %s' "Neovim" "$nvim_val" "$(dim "(via :LoviToggle transparent)")")"
+    else
+      set_neovim_transparent "$nvim_val"
+    fi
+  fi
+}
+
+cmd_transparent() {
+  local action="" dry_run="false" only_csv="" skip_csv=""
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --dry-run) dry_run="true"; shift ;;
+      --only)    only_csv="${2:-}"; shift 2 ;;
+      --skip)    skip_csv="${2:-}"; shift 2 ;;
+      -h|--help) cmd_help; return 0 ;;
+      on|off|toggle|status)
+        if [[ -z "$action" ]]; then
+          action="$1"; shift
+        else
+          log_error "Unexpected argument: $1"; exit 1
+        fi
+        ;;
+      *)
+        log_error "Unknown argument for transparent: $1 (expected on|off|toggle|status)"; exit 1
+        ;;
+    esac
+  done
+
+  action="${action:-toggle}"
+
+  if [[ "$action" == "status" ]]; then
+    print_header "Transparency Status"
+    local cur="default"
+    [[ -f "$STATE_TRANS_FILE" ]] && cur="$(cat "$STATE_TRANS_FILE")"
+    if [[ "$cur" == "true" ]]; then
+      log_info "State: ${C_GREEN}on (90%)${C_RESET}"
+    elif [[ "$cur" == "false" ]]; then
+      log_info "State: ${C_YELLOW}off (100% opaque)${C_RESET}"
+    else
+      log_info "State: $(dim "default (not toggled)")"
+    fi
+
+    local kv av wv nv
+    kv="$(awk '/^background_opacity/{print $2; exit}' "$HOME/.config/kitty/themes/opacity.conf" 2>/dev/null || echo "0.85")"
+    av="$(awk -F= '/^opacity/{gsub(/ /,"",$2); print $2; exit}' "$HOME/.config/alacritty/opacity.toml" 2>/dev/null || echo "0.9")"
+    wv="$(sed -n 's/.*window_background_opacity[[:space:]]*=[[:space:]]*\([0-9.]*\).*/\1/p' "$HOME/.config/wezterm/opacity.lua" 2>/dev/null || true)"
+    wv="${wv:-0.93}"
+    nv="$( [[ -f "$STATE_TRANS_FILE" ]] && cat "$STATE_TRANS_FILE" || get_neovim_default_transparent )"
+    log_info "$(printf '%-10s %s' "Kitty" "$(dim "$kv")")"
+    log_info "$(printf '%-10s %s' "Alacritty" "$(dim "$av")")"
+    log_info "$(printf '%-10s %s' "WezTerm" "$(dim "$wv")")"
+    log_info "$(printf '%-10s %s' "Neovim" "$(dim "transparent=$nv")")"
+    print_footer
+    return 0
+  fi
+
+  if [[ "$action" == "toggle" ]]; then
+    if [[ -f "$STATE_TRANS_FILE" && "$(cat "$STATE_TRANS_FILE")" == "true" ]]; then
+      action="off"
+    else
+      action="on"
+    fi
+  fi
+
+  local label_mode="Transparent (90%)"
+  [[ "$action" == "off" ]] && label_mode="Opaque (100%)"
+  local title="Transparency: ${label_mode}"
+  [[ "$dry_run" == "true" ]] && title="Transparency (Dry-Run): ${label_mode}"
+  print_header "$title"
+
+  write_opacity_files "$action" "$dry_run" "$only_csv" "$skip_csv"
+
+  if [[ "$dry_run" != "true" ]]; then
+    mkdir -p "$STATE_DIR"
+    if [[ "$action" == "on" ]]; then
+      printf 'true\n' > "$STATE_TRANS_FILE"
+    else
+      printf 'false\n' > "$STATE_TRANS_FILE"
+    fi
+  else
+    printf '\n'
+    log_info "$(dim "Dry-run complete. No files were modified.")"
+  fi
+  print_footer
+}
+
+reload_neovim() {
+  local variant="${1:-}"
+  command -v nvim >/dev/null 2>&1 || return 0
+
+  local cmd="LoviReload"
+  [[ -n "$variant" ]] && cmd="LoviReload ${variant}"
+
+  local runtime_dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+  local sock count=0
+  shopt -s nullglob
+  for sock in "$runtime_dir"/nvim.*.0 /tmp/nvim."${USER:-$(id -un)}"/*/nvim.*.0; do
+    [[ -S "$sock" ]] || continue
+    nohup timeout 2 nvim --headless --server "$sock" --remote-expr "execute('${cmd}')" >/dev/null 2>&1 &
+    ((count+=1))
+  done
+  shopt -u nullglob
+
+  if [[ "$count" -gt 0 ]]; then
+    log_success "$(printf '%-10s Hooked %d active instance(s) %s' "Neovim" "$count" "$(dim ":${cmd}")")"
+  fi
+}
+
 apply_kde_scheme() {
   local scheme="$1"
   if command -v plasma-apply-colorscheme >/dev/null 2>&1; then
@@ -260,16 +482,18 @@ cmd_help() {
 
   printf '  %sUSAGE%s\n' "$C_BOLD" "$C_RESET"
   printf '    lovi-theme                              %sShow this help%s\n' "$C_DIM" "$C_RESET"
-  printf '    lovi-theme list                         %sList available themes and app coverage%s\n' "$C_DIM" "$C_RESET"
+  printf '    lovi-theme list [--json]              %sList available themes and app coverage%s\n' "$C_DIM" "$C_RESET"
   printf '    lovi-theme show <name>                  %sShow all config paths for a theme%s\n' "$C_DIM" "$C_RESET"
   printf '    lovi-theme status                       %sShow currently active theme per app%s\n' "$C_DIM" "$C_RESET"
   printf '    lovi-theme [apply] <name> [options]     %sApply a theme across apps%s\n' "$C_DIM" "$C_RESET"
+  printf '    lovi-theme transparent [on|off|status]  %sToggle transparency (90%% / 100%%)%s\n' "$C_DIM" "$C_RESET"
   printf '    lovi-theme reset [options]              %sRestore original default configs%s\n' "$C_DIM" "$C_RESET"
   printf '    lovi-theme install-to-path              %sInstall lovi-theme to ~/.local/bin%s\n' "$C_DIM" "$C_RESET"
   printf '    lovi-theme uninstall-from-path          %sRemove lovi-theme from ~/.local/bin%s\n\n' "$C_DIM" "$C_RESET"
 
   printf '  %sOPTIONS%s\n' "$C_BOLD" "$C_RESET"
   printf '    --dry-run             %sPreview changes without modifying files%s\n' "$C_DIM" "$C_RESET"
+  printf '    --json                %sOutput machine-readable JSON (for list)%s\n' "$C_DIM" "$C_RESET"
   printf '    --only <a,b>          %sOnly target specific apps (%s)%s\n' "$C_DIM" "${APPS[*]}" "$C_RESET"
   printf '    --skip <a,b>          %sSkip specific apps%s\n' "$C_DIM" "$C_RESET"
   printf '    -y, --yes             %sSkip confirmation prompt on reset%s\n' "$C_DIM" "$C_RESET"
@@ -279,13 +503,70 @@ cmd_help() {
   printf '    %slovi-theme apply adelina%s\n' "$C_DIM" "$C_RESET"
   printf '    %slovi-theme adelina --dry-run%s\n' "$C_DIM" "$C_RESET"
   printf '    %slovi-theme apply adelina --only kitty,tmux%s\n' "$C_DIM" "$C_RESET"
+  printf '    %slovi-theme transparent%s\n' "$C_DIM" "$C_RESET"
+  printf '    %slovi-theme transparent on --skip neovim%s\n' "$C_DIM" "$C_RESET"
   printf '    %slovi-theme reset --dry-run%s\n' "$C_DIM" "$C_RESET"
   print_footer
 }
 
 cmd_list() {
+  local json="false"
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --json)    json="true"; shift ;;
+      -h|--help) cmd_help; return 0 ;;
+      *)         log_error "Unknown option for list: $1"; exit 1 ;;
+    esac
+  done
+
   local themes=()
   mapfile -t themes < <(discover_themes)
+
+  local active=""
+  [[ -f "$STATE_THEME_FILE" ]] && active="$(cat "$STATE_THEME_FILE")"
+
+  local total="${#APPS[@]}"
+  if [[ "$json" == "true" ]]; then
+    local active_json="null"
+    [[ -n "$active" ]] && active_json="\"$active\""
+    printf '{\n  "active": %s,\n  "total": %d,\n  "themes": [\n' "$active_json" "$total"
+
+    local i=0 count="${#themes[@]}" name app path found is_active apps_json j
+    for name in "${themes[@]}"; do
+      found=0
+      apps_json=""
+      j=0
+      for app in "${APPS[@]}"; do
+        path="$(app_theme_path "$app" "$name")"
+        local present="false"
+        if [[ -f "$path" ]]; then
+          present="true"
+          ((found+=1))
+        fi
+        [[ "$j" -gt 0 ]] && apps_json+=", "
+        apps_json+="\"${app}\": ${present}"
+        ((j+=1))
+      done
+
+      is_active="false"
+      [[ "$name" == "$active" ]] && is_active="true"
+
+      printf '    {\n'
+      printf '      "name": "%s",\n' "$name"
+      printf '      "active": %s,\n' "$is_active"
+      printf '      "coverage": %d,\n' "$found"
+      printf '      "total": %d,\n' "$total"
+      printf '      "apps": { %s }\n' "$apps_json"
+      ((i+=1))
+      if [[ "$i" -lt "$count" ]]; then
+        printf '    },\n'
+      else
+        printf '    }\n'
+      fi
+    done
+    printf '  ]\n}\n'
+    return 0
+  fi
 
   print_header "Available Lovi Themes" "(${#themes[@]} found)"
 
@@ -295,10 +576,7 @@ cmd_list() {
     return 0
   fi
 
-  local active=""
-  [[ -f "$STATE_THEME_FILE" ]] && active="$(cat "$STATE_THEME_FILE")"
-
-  local name app path found total="${#APPS[@]}" marker badge_str
+  local name app path found marker badge_str
   for name in "${themes[@]}"; do
     found=0
     for app in "${APPS[@]}"; do
@@ -461,6 +739,13 @@ cmd_apply() {
   if [[ "$dry_run" != "true" && "$applied" -gt 0 ]]; then
     mkdir -p "$STATE_DIR"
     printf '%s\n' "$name" > "$STATE_THEME_FILE"
+    if should_run_app "neovim" "$only_csv" "$skip_csv"; then
+      reload_neovim "$name"
+    fi
+  elif [[ "$dry_run" == "true" ]]; then
+    if should_run_app "neovim" "$only_csv" "$skip_csv"; then
+      log_dry "$(printf '%-10s Hook active instances %s' "Neovim" "$(dim ":LoviReload ${name}")")"
+    fi
   fi
 
   printf '\n'
@@ -544,11 +829,22 @@ cmd_reset() {
     fi
   done
 
+  local nvim_default
+  nvim_default="$(get_neovim_default_variant)"
+
   if [[ "$dry_run" != "true" ]]; then
-    rm -f "$STATE_THEME_FILE"
+    rm -f "$STATE_THEME_FILE" "$STATE_TRANS_FILE"
+    write_opacity_files "reset" "$dry_run" "$only_csv" "$skip_csv"
+    if should_run_app "neovim" "$only_csv" "$skip_csv"; then
+      reload_neovim "$nvim_default"
+    fi
     printf '\n'
     log_info "Restored ${restored} app(s) to original configuration."
   else
+    write_opacity_files "reset" "$dry_run" "$only_csv" "$skip_csv"
+    if should_run_app "neovim" "$only_csv" "$skip_csv"; then
+      log_dry "$(printf '%-10s Hook active instances %s' "Neovim" "$(dim ":LoviReload ${nvim_default}")")"
+    fi
     printf '\n'
     log_info "$(dim "Dry-run complete. No files were modified.")"
   fi
@@ -607,7 +903,8 @@ main() {
       cmd_help
       ;;
     list)
-      cmd_list
+      shift
+      cmd_list "$@"
       ;;
     show)
       shift
@@ -623,6 +920,10 @@ main() {
     reset)
       shift
       cmd_reset "$@"
+      ;;
+    transparent)
+      shift
+      cmd_transparent "$@"
       ;;
     install-to-path)
       cmd_install

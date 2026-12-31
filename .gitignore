@@ -35,6 +35,8 @@ __pycache__/
 
 # Active lovi-theme state symlinks (managed by lovi-theme)
 kitty/src/themes/current.conf
+kitty/src/themes/opacity.conf
 wezterm/src/colors/current.lua
+wezterm/src/opacity.lua
 starship/src/current.toml
 
